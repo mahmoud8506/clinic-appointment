@@ -68,6 +68,14 @@ export function clock12(time: string): string {
   return `${ar(h)}:${ar(String(m).padStart(2, '0'))} ${suffix}`;
 }
 
+/** Arabic counts: 1 → «موعد واحد», 2 → «موعدان», 3-10 → «٥ مواعيد», 11+ → «١٥ موعداً». */
+export function countAr(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${ar(n)} ${few}`;
+  return `${ar(n)} ${many}`;
+}
+
 export function nowClock(): string {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

@@ -5,7 +5,7 @@ import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, clock12, longDate } from '../lib/format';
+import { ar, clock12, longDate, countAr } from '../lib/format';
 
 export function PortalPage() {
   const { session, clinic } = useApp();
@@ -29,7 +29,7 @@ export function PortalPage() {
       <div className="screen">
         <div style={{ padding: '4px 2px 16px' }}>
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً {session.name.split(' ')[0]}</div>
-          <div className="muted">{clinic.name}</div>
+          <div className="muted">{clinic.name.trim() ? clinic.name : ''}</div>
         </div>
 
         {next ? (
@@ -56,7 +56,7 @@ export function PortalPage() {
           <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد جديد</Button>
         </div>
 
-        <SectionTitle meta={`${ar(rows.length)} مواعيد`}>كل مواعيدي</SectionTitle>
+        <SectionTitle meta={countAr(rows.length, 'موعد واحد', 'موعدان', 'مواعيد', 'موعداً')}>كل مواعيدي</SectionTitle>
         <div className="stack">
           {rows.map((row) => (
             <Card key={row.id} className="tight" onClick={() => navigate(`/pass/${row.id}`)}>
