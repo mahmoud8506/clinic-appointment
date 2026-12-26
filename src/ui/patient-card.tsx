@@ -87,17 +87,13 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   }
   ctx.textAlign = 'center';
 
-  // body — every number on the card prints in Latin digits
-  ctx.fillStyle = muted;
-  ctx.font = font(34, 700);
-  ctx.fillText('كارت المريضة', W / 2, 452);
-
+  // body — no label line: the name leads the card
   ctx.fillStyle = ink;
-  fitText(ctx, patient.name, W / 2, 528, W - 150, 56, 800);
+  fitText(ctx, patient.name, W / 2, 476, W - 150, 58, 800);
   ctx.fillStyle = muted;
   // the file number and her own mobile, the same mobile that is her username
   const identity = [fileLabel(patient.file_no), patient.phone.replace(/\D/g, '')].filter(Boolean).join(' · ');
-  fitText(ctx, identity, W / 2, 580, W - 140, 32, 700);
+  fitText(ctx, identity, W / 2, 534, W - 140, 32, 700);
 
   // the QR carries her current booking, so it is renewed with every booking
   const qr = await qrDataUrl(next?.ref ? next.ref : `patient:${patient.id}`);
