@@ -43,7 +43,7 @@ export function TodayPage() {
         title={date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}
         onBack
         backTo="/dashboard"
-        actions={<HeaderActions />}
+        actions={<><button className="icon-btn plain" onClick={() => navigate('/scan')} aria-label="مسح الكود"><Icon name="scan" size={18} /></button><button className="icon-btn plain" onClick={() => navigate('/queue')} aria-label="قائمة الانتظار"><Icon name="qr" size={18} /></button><HeaderActions /></>}
       />
       <div className="screen">
         <div className="row-between" style={{ marginBottom: 10 }}>
@@ -100,12 +100,11 @@ export function TodayPage() {
                       <RefBadge value={booking.ref} />
                     </div>
                     <div className="muted small">{booking.visit_name} · {clock12(booking.time)}</div>
-                    <div style={{ marginTop: 4 }}>
+                    <div className="row" style={{ gap: 6, marginTop: 4, justifyContent: 'flex-start' }}>
+                      <StatusChip status={booking.status} />
                       {booking.queue_no ? (
-                        <span className="bold small" style={{ color: 'var(--green)' }}>وصلت العيادة · دور {ar(booking.queue_no)}</span>
-                      ) : (
-                        <StatusChip status={booking.status} />
-                      )}
+                        <span className="bold small" style={{ color: 'var(--green)' }}>دور {ar(booking.queue_no)}</span>
+                      ) : null}
                     </div>
                   </button>
                   {arrived ? (
@@ -137,11 +136,9 @@ export function TodayPage() {
 
       </div>
 
-      <div className="action-bar">
-        <Button variant="ghost" block onClick={() => navigate('/scan')}><Icon name="scan" size={16} />مسح الكود</Button>
-        <Button variant="ghost" block onClick={() => navigate('/queue')}><Icon name="qr" size={16} />قائمة الانتظار</Button>
-        <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد</Button>
-      </div>
+      <button className="fab" onClick={() => navigate('/booking')}>
+        <Icon name="plus" size={18} /> حجز موعد
+      </button>
     </div>
   );
 }

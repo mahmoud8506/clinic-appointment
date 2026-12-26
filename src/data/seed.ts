@@ -112,15 +112,20 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
     [5, 1, '12:30', 'arrived', '', 3],
     [6, 2, '12:30', 'no_show', '', null],
     [1, 2, '13:30', 'arrived', 'متابعة حمل — الأسبوع ٢٤', 1],
-    [7, 5, '14:00', 'booked', '', null],
-    [8, 6, '14:30', 'booked', '', null],
+    [7, 5, '14:00', 'booked', 'A-26-1', null],
+    [8, 6, '14:30', 'booked', 'A-26-2', null],
   ];
-  let refCounter = 4864;
+  // نفس شكل رقم الحجز اللي في التطبيق: حرف لكل ساعتين + يوم الشهر + رقم داخل البلوك
+  const demoRef = (time: string, dayIso: string, n: number) => {
+    const letter = String.fromCharCode(65 + Math.floor(Math.max(0, Number(time.slice(0, 2)) - 10) / 2));
+    return `${letter}-${Number(dayIso.slice(8, 10))}-${n}`;
+  };
+  let refCounter = 1;
   for (const [patientId, typeId, time, status, notes, queueNo] of todayBookings) {
     const priceRows = await db.query<{ price: number | null }>('SELECT price FROM visit_types WHERE id = ?', [typeId]);
     await db.run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, queue_no, notes, price, source, created_at)
       VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'staff', ?)`,
-      [`OBG-${refCounter}`, patientId, typeId, today, time, status, queueNo, notes, priceRows[0]?.price ?? null, now]);
+      [demoRef(time, today, refCounter), patientId, typeId, today, time, status, queueNo, notes, priceRows[0]?.price ?? null, now]);
     refCounter += 1;
   }
 
@@ -129,7 +134,7 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
     const date = addDays(today, i);
     await db.run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
       VALUES (?, ?, ?, 1, ?, ?, 'confirmed', '', (SELECT price FROM visit_types WHERE id = ?), 'patient', ?)`,
-      [`OBG-${refCounter}`, ((i * 2) % 8) + 1, ((i % 3) + 1), date, '10:00', ((i % 3) + 1), now]);
+      [demoRef('10:00', date, i), ((i * 2) % 8) + 1, ((i % 3) + 1), date, '10:00', ((i % 3) + 1), now]);
     refCounter += 1;
   }
 
