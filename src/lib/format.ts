@@ -14,10 +14,18 @@ export function refLabel(ref: string): string {
   return `#${ar(ref)}`;
 }
 
+/**
+ * One money formatter for the whole app. A whole amount prints with no fraction
+ * at all (٢٠٢ ج.م, never ٢٠٢٫٠), and only a real fraction gets two decimals.
+ */
 export function money(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'بدون سعر';
-  const rounded = Math.round(value * 100) / 100;
-  return `${ar(rounded.toLocaleString('en-US'))} ج.م`;
+  const rounded = Math.round(Number(value) * 100) / 100;
+  const whole = Math.trunc(rounded);
+  const frac = Math.round(Math.abs(rounded - whole) * 100);
+  const grouped = Math.abs(whole).toLocaleString('en-US');
+  const sign = rounded < 0 ? '−' : '';
+  return frac ? `${sign}${ar(`${grouped}.${String(frac).padStart(2, '0')}`)} ج.م` : `${sign}${ar(grouped)} ج.م`;
 }
 
 export const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

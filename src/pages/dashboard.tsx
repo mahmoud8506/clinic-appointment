@@ -8,12 +8,12 @@ import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, money, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
 
+/** Exactly four tiles, one row — الصلاحيات lives inside الإعدادات. */
 const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose' | 'plum' | 'green'; page: PageId }> = [
   { icon: 'clipboard', label: 'أنواع الزيارة', to: '/doctors', tone: 'rose', page: 'doctors' },
   { icon: 'calendar', label: 'مواعيد العمل', to: '/settings-hours', tone: 'plum', page: 'settings' },
-  { icon: 'users', label: 'حسابات الفريق', to: '/team', tone: 'plum', page: 'team' },
+  { icon: 'settings', label: 'الإعدادات', to: '/settings', tone: 'plum', page: 'settings' },
   { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green', page: 'revenue' },
-  { icon: 'lock', label: 'الصلاحيات', to: '/permissions', tone: 'plum', page: 'permissions' },
 ];
 
 export function DashboardPage() {
@@ -28,6 +28,8 @@ export function DashboardPage() {
   }, [today]);
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
+  const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
+  const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
 
   return (
     <div>
@@ -46,8 +48,8 @@ export function DashboardPage() {
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>
-        <div className="grid2" style={{ gap: 8, gridTemplateColumns: "1fr 1fr 1fr 1fr" }}>
-          {shortcuts.filter((item) => can(item.page, 'view')).map((item) => (
+        <div className="grid2" style={{ gap: 8, gridTemplateColumns: `repeat(${shortcutCols}, 1fr)` }}>
+          {visibleShortcuts.map((item) => (
             <button key={item.to} className="card clickable" onClick={() => navigate(item.to)} style={{ padding: '14px 6px' }}>
               <div style={{ display: 'grid', placeItems: 'center', gap: 8 }}>
                 <span style={{
