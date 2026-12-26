@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { signInPatient, signInStaff, type Session } from '../auth';
+import { patientsRepo, usersRepo } from '../data/repo';
+import type { Clinic } from '../data/types';
+import { navigate } from '../router';
+import { Button, Card, Chip, Field, Sheet, Tabs, useToast } from '../ui/components';
+import { Icon } from '../ui/icons';
+
+export function ClinicLogo({ clinic, size = 74 }: { clinic: Clinic; size?: number }) {
+  if (clinic.logo) {
+    return (
+      <div className="logo" style={{ width: size, height: size, borderRadius: size / 3 }}>
+        <img src={clinic.logo} alt="شعار العيادة" />
+      </div>
+    );
+  }
+  return (
+    <div className="logo" style={{ width: size, height: size, borderRadius: size / 3 }}>
+      {clinic.doctor_name.trim().charAt(0) || (clinic.name || 'ع').replace('عيادة', '').trim().charAt(0) || 'ع'}
+    </div>
+  );
+}
+
+export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: (session: Session) => void }) {
+  const [tab, setTab] = useState<'staff' | 'patient'>('staff');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [patientPassword, setPatientPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [signup, setSignup] = useState(false);
+  const toast = useToast();
+
+  async function staffLogin() {
+    setError('');
+    setBusy(true);
+    try {
+      const session = await signInStaff(username.trim(), password);
+      onSignedIn(session);
+      navigate('/dashboard');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function patientLogin() {
+    setError('');
+    setBusy(true);
+    try {
+      const session = await signInPatient(phone, patientPassword);
+      onSignedIn(session);
+      navigate('/portal');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="hero-login">
+        <ClinicLogo clinic={clinic} />
+        <h1>{clinic.name}</h1>
+        <p>{clinic.specialty || 'حجز وإدارة المواعيد'}</p>
+      </div>
+
+      <div className="login-sheet">
+        <Tabs
+          value={tab}
+          onChange={(value) => { setTab(value); setError(''); }}
+          items={[{ value: 'staff', label: 'دخول الفريق' }, { value: 'patient', label: 'دخول المريضة' }]}
+        />
+
+        <div className="stack" style={{ marginTop: 16 }}>
+          {tab === 'staff' ? (
+            <>
+              <Field label="اسم المستخدم" value={username} onChange={setUsername} placeholder="اسم المستخدم" />
+              <Field label="كلمة المرور" value={password} onChange={setPassword} type="password" eye placeholder="••••••••" />
+              {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+              <Button block onClick={staffLogin} disabled={busy || !username || !password}>دخول</Button>
+              <button className="btn-plain" onClick={() => toast('كلمة المرور يستعيدها مدير العيادة من صفحة الحسابات')}>
+                نسيت كلمة المرور؟ كلم العيادة
+              </button>
+            </>
+          ) : (
+            <>
+              <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
+              <Field label="كلمة السر" value={patientPassword} onChange={setPatientPassword} type="password" eye placeholder="••••••" />
+              {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+              <Button block onClick={patientLogin} disabled={busy || !phone || !patientPassword}>دخول</Button>
+              <button className="btn-plain" onClick={() => setSignup(true)}>ليس لديك حساب؟ أنشئ حساباً</button>
+              <Card className="flat" style={{ background: '#fff9fb' }}>
+                <div className="row small muted" style={{ alignItems: 'flex-start' }}>
+                  <Icon name="alert" size={16} />
+                  <span>بيانات الدخول توصلك من العيادة على واتساب بعد أول حجز، وتقدر تغيّر كلمة السر من صفحة «حسابي».</span>
+                </div>
+              </Card>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="lock-note">
+        <Icon name="lock" size={14} />
+        الدخول محمي — بيانات المرضى سرية
+      </div>
+      {clinic.phone ? <div className="lock-note">للتواصل: {clinic.phone}</div> : null}
+
+      <SignupSheet
+        open={signup}
+        onClose={() => setSignup(false)}
+        onCreated={async (newPhone, newPassword) => {
+          setSignup(false);
+          setPhone(newPhone);
+          setPatientPassword(newPassword);
+          toast('تم إنشاء الحساب، ادخلي برقمك وكلمة السر');
+        }}
+      />
+    </div>
+  );
+}
+
+function SignupSheet({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (phone: string, password: string) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const toast = useToast();
+
+  async function submit() {
+    setError('');
+    try {
+      const cleaned = phone.replace(/\s/g, '');
+      if (!/^01\d{9}$/.test(cleaned)) throw new Error('اكتب رقم موبايل صحيح مثل 01012345678');
+      if (password.length < 4) throw new Error('كلمة السر ٤ أرقام أو أكثر');
+      const existing = await patientsRepo.byPhoneOrFile(cleaned);
+      const patientId = existing
+        ? existing.id
+        : await patientsRepo.create({ name: name.trim(), phone: cleaned });
+      const already = await usersRepo.forPatient(patientId);
+      if (already) throw new Error('هذا الرقم له حساب بالفعل، استخدمي «نسيت كلمة السر»');
+      await usersRepo.create({ role: 'patient', name: name.trim() || existing?.name || 'مريضة', username: cleaned, password, patient_id: patientId });
+      toast('تم إنشاء الحساب');
+      onCreated(cleaned, password);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="إنشاء حساب مريضة">
+      <div className="stack">
+        <Field label="الاسم الكامل" value={name} onChange={setName} placeholder="الاسم كما في البطاقة" />
+        <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
+        <Field label="كلمة السر" value={password} onChange={setPassword} type="password" eye placeholder="٤ أرقام أو أكثر" />
+        {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+        <Button block onClick={submit}>إنشاء الحساب</Button>
+        <div className="center">
+          <Chip tone="plum">بعد أول حجز تقدر تحجز وتتابع مواعيدها من الموبايل</Chip>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

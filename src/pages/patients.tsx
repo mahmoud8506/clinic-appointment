@@ -1,0 +1,336 @@
+import { useCallback, useEffect, useState } from 'react';
+import { HeaderActions, useApp } from '../App';
+import { patientsRepo, usersRepo, visitsRepo, bookingsRepo, whatsapp } from '../data/repo';
+import type { BookingRow, PatientRow, VisitRow } from '../data/types';
+import { navigate } from '../router';
+import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
+import { Icon } from '../ui/icons';
+import { ar, clock12, longDate, money, shortDate } from '../lib/format';
+import { downloadFile } from '../lib/image';
+import { formatPhone, ageOf } from '../data/repo';
+
+export function PatientsPage() {
+  const { canSeeMoney } = useApp();
+  const [rows, setRows] = useState<PatientRow[]>([]);
+  const [all, setAll] = useState<PatientRow[]>([]);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'upcoming' | 'none'>('all');
+  const [addOpen, setAddOpen] = useState(false);
+  const toast = useToast();
+
+  const load = useCallback(async () => {
+    setRows(await patientsRepo.list({ search, filter }));
+    setAll(await patientsRepo.list({}));
+  }, [search, filter]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const upcomingCount = all.filter((row) => row.next_date).length;
+  const noneCount = all.filter((row) => Number(row.visits_count) === 0 && !row.next_date).length;
+
+  function exportCsv() {
+    const header = 'الاسم,الملف,الموبايل,عدد الزيارات,آخر زيارة\n';
+    const body = rows.map((row) => `${row.name},${row.file_no},${row.phone},${row.visits_count},${row.last_date ?? ''}`).join('\n');
+    downloadFile('patients.csv', '\ufeff' + header + body, 'text/csv;charset=utf-8');
+    toast('تم تصدير قائمة المرضى');
+  }
+
+  return (
+    <div>
+      <Header
+        title="المرضى"
+        onBack
+        backTo="/dashboard"
+        actions={<><button className="icon-btn plum" onClick={exportCsv} aria-label="تصدير"><Icon name="download" size={18} /></button><HeaderActions /></>}
+      />
+      <div className="screen">
+        <div className="field" style={{ marginBottom: 12 }}>
+          <span className="field-row">
+            <Icon name="search" size={18} />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث بالاسم أو الموبايل أو رقم الملف" />
+          </span>
+        </div>
+
+        <div className="seg" style={{ justifyContent: 'flex-end', marginBottom: 14 }}>
+          {([
+            ['all', `الكل ${ar(all.length)}`],
+            ['upcoming', `عندها موعد قادم ${ar(upcomingCount)}`],
+            ['none', `بدون زيارات ${ar(noneCount)}`],
+          ] as const).map(([value, label]) => (
+            <button key={value} className={`seg-item ${filter === value ? 'active' : ''}`} onClick={() => setFilter(value)}>{label}</button>
+          ))}
+        </div>
+
+        <div className="stack">
+          {rows.map((patient) => (
+            <Card key={patient.id} className="tight" onClick={() => navigate(`/patient/${patient.id}`)}>
+              <div className="row-between">
+                <div className="row grow" style={{ gap: 12 }}>
+                  <Avatar name={patient.name} />
+                  <div className="grow">
+                    <div className="row" style={{ gap: 8 }}>
+                      <span className="bold" style={{ fontSize: 16 }}>{patient.name}</span>
+                      {patient.next_date ? <Chip tone="rose">قادمة</Chip> : null}
+                    </div>
+                    <div className="muted small">ملف {ar(patient.file_no)} · {formatPhone(patient.phone)}</div>
+                    <div className="muted small">
+                      {Number(patient.visits_count) > 0
+                        ? `${ar(patient.visits_count)} زيارات · ${patient.next_date ? `قادمة ${shortDate(patient.next_date)}` : `آخر زيارة ${patient.last_date ? shortDate(patient.last_date) : '—'}`}`
+                        : 'بدون زيارات بعد'}
+
+                    </div>
+                  </div>
+                </div>
+                <span className="chevron"><Icon name="forward" size={18} /></span>
+              </div>
+            </Card>
+          ))}
+          {rows.length === 0 ? <Card className="center muted">لا توجد نتائج</Card> : null}
+        </div>
+
+        <button className="fab" onClick={() => setAddOpen(true)}>
+          <Icon name="plus" size={18} /> إضافة مريضة
+        </button>
+      </div>
+
+      <AddPatientSheet open={addOpen} onClose={() => setAddOpen(false)} onAdded={async (id) => { setAddOpen(false); await load(); navigate(`/patient/${id}`); }} />
+    </div>
+  );
+}
+
+export function AddPatientSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: number) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [error, setError] = useState('');
+  const toast = useToast();
+
+  async function submit() {
+    setError('');
+    try {
+      if (!name.trim()) throw new Error('اكتب اسم المريضة');
+      const cleaned = phone.replace(/\s/g, '');
+      if (!/^01\d{9}$/.test(cleaned)) throw new Error('اكتب رقم موبايل صحيح مثل 01012345678');
+      const existing = await patientsRepo.byPhoneOrFile(cleaned);
+      if (existing) throw new Error(`هذا الرقم مسجل بالفعل: ${existing.name}`);
+      const id = await patientsRepo.create({ name: name.trim(), phone: cleaned, birth_year: birthYear ? Number(birthYear) : null });
+      toast('تمت إضافة المريضة');
+      setName(''); setPhone(''); setBirthYear('');
+      onAdded(id);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="إضافة مريضة">
+      <div className="stack">
+        <Field label="الاسم الكامل" value={name} onChange={setName} placeholder="الاسم كما في البطاقة" />
+        <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
+        <Field label="سنة الميلاد (اختياري)" value={birthYear} onChange={setBirthYear} inputMode="numeric" placeholder="١٩٩٤" />
+        {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+        <Button block onClick={submit}>حفظ المريضة</Button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function PatientFilePage({ id }: { id: number }) {
+  const { canSeeMoney, isDoctor } = useApp();
+  const [patient, setPatient] = useState<PatientRow | null>(null);
+  const [visits, setVisits] = useState<VisitRow[]>([]);
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [account, setAccount] = useState<{ username: string; password: string } | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const toast = useToast();
+
+  const load = useCallback(async () => {
+    setPatient((await patientsRepo.get(id)) ?? null);
+    setVisits(await visitsRepo.forPatient(id));
+    setBookings(await bookingsRepo.forPatient(id));
+    const user = await usersRepo.forPatient(id);
+    setAccount(user ? { username: user.username, password: user.password } : null);
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (!patient) {
+    return <div className="screen"><Header title="ملف المريضة" onBack actions={<HeaderActions />} /><Card className="center muted">جارٍ التحميل…</Card></div>;
+  }
+
+  const upcoming = bookings.filter((booking) => ['booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status));
+  const age = ageOf(patient.birth_year);
+
+  async function sendCredentials() {
+    if (!account) return;
+    const message = `أهلاً ${patient!.name}،\nبيانات الدخول لحسابك في ${'عيادة'}:\nاسم المستخدم: ${account.username}\nكلمة السر: ${account.password}\nتقدر تحجزي وتتابعي مواعيدك من الموبايل.`;
+    window.open(whatsapp.link(patient!.phone, message), '_blank');
+  }
+
+  async function createAccount() {
+    const password = String(Math.floor(1000 + Math.random() * 9000));
+    await usersRepo.create({ role: 'patient', name: patient!.name, username: patient!.phone, password, patient_id: patient!.id });
+    await load();
+    toast('تم إنشاء حساب للمريضة');
+  }
+
+  return (
+    <div>
+      <Header
+        title="ملف المريضة"
+        onBack
+        backTo="/patients"
+        actions={<><button className="icon-btn plum" onClick={() => setMenu(true)} aria-label="خيارات"><Icon name="dots" size={18} /></button><HeaderActions /></>}
+      />
+      <div className="screen fab-space">
+        <Card>
+          <div className="row" style={{ gap: 12 }}>
+            <Avatar name={patient.name} />
+            <div className="grow">
+              <div className="bold" style={{ fontSize: 18 }}>{patient.name}</div>
+              <div className="muted small">
+                ملف {ar(patient.file_no)}{age ? ` · ${ar(age)} سنة` : ''} · {formatPhone(patient.phone)}
+              </div>
+            </div>
+          </div>
+          <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 14, background: '#fff7fa', borderRadius: 18, padding: '10px 6px' }}>
+            <div className="center">
+              <div className="bold" style={{ color: 'var(--rose)', fontSize: 18 }}>{ar(visits.length)}</div>
+              <div className="muted tiny">عدد الزيارات</div>
+            </div>
+            <div className="center" style={{ borderInline: '1px solid var(--line)' }}>
+              <div className="bold" style={{ color: 'var(--rose)', fontSize: 18 }}>{ar(upcoming.length)}</div>
+              <div className="muted tiny">قادمة</div>
+            </div>
+            <div className="center">
+              <div className="bold" style={{ color: 'var(--rose)', fontSize: 18 }}>
+                {canSeeMoney ? money(visits.reduce((sum, visit) => sum + Number(visit.price ?? 0), 0)) : '—'}
+              </div>
+              <div className="muted tiny">إجمالي الزيارات</div>
+            </div>
+          </div>
+          <div className="row" style={{ gap: 6, marginTop: 14 }}>
+            <Button variant="ghost" block className="btn-sm" onClick={() => setEditOpen(true)}>تعديل الملف</Button>
+            <Button variant="ghost" block className="btn-sm" onClick={async () => {
+              await patientsRepo.remove(patient.id);
+              toast('تم حذف الملف');
+              navigate('/patients');
+            }}>حذف الملف</Button>
+            <Button variant="ghost" block className="btn-sm" onClick={() => {
+              downloadFile(`patient-${patient.file_no}.csv`,
+                `\ufeffالاسم,الملف,الموبايل,الزيارات\n${patient.name},${patient.file_no},${patient.phone},${visits.length}`,
+                'text/csv;charset=utf-8');
+              toast('تم تصدير الملف');
+            }}>تصدير إكسل</Button>
+          </div>
+        </Card>
+
+        {isDoctor ? (
+          <Card>
+            <div className="row-between" style={{ marginBottom: 6 }}>
+              <span className="bold" style={{ color: 'var(--plum)' }}>بيانات الدخول</span>
+              <Chip tone={account ? 'plum' : 'muted'}>{account ? 'نشط' : 'بدون حساب'}</Chip>
+            </div>
+            {account ? (
+              <>
+                <div className="kv"><span className="k">اسم المستخدم</span><span className="v">{formatPhone(account.username)}</span></div>
+                <div className="kv"><span className="k">كلمة المرور</span><span className="v">{showPassword ? account.password : '••••••'}</span></div>
+                <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                  <Button variant="ghost" block className="btn-sm" onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'إخفاء' : 'إظهار'}</Button>
+                  <Button variant="soft" block className="btn-sm" onClick={sendCredentials}><Icon name="whatsapp" size={15} />إرسال البيانات واتساب</Button>
+                </div>
+                <div className="muted tiny center" style={{ marginTop: 8 }}>افتراضية — اطلب منها تغييرها من صفحة «حسابي»</div>
+              </>
+            ) : (
+              <Button variant="soft" block onClick={createAccount}>إنشاء حساب وإرساله للمريضة</Button>
+            )}
+          </Card>
+        ) : null}
+
+        {patient.notes ? (
+          <Card className="tight">
+            <div className="muted small">ملاحظات</div>
+            <div className="bold">{patient.notes}</div>
+          </Card>
+        ) : null}
+
+        <SectionTitle meta={`${ar(visits.length)} زيارات`}>كل زيارات المريضة</SectionTitle>
+        <div className="stack">
+          {visits.map((visit) => (
+            <Card key={visit.id} className="tight">
+              <div className="row-between">
+                <div>
+                  <div className="bold">{visit.visit_name}</div>
+                  <div className="muted small">{longDate(visit.date)}</div>
+                </div>
+                <div className="center">
+                  {canSeeMoney ? <div className="bold" style={{ color: 'var(--rose)' }}>{money(visit.price)}</div> : null}
+                  <Chip tone="green">تمت الزيارة</Chip>
+                </div>
+              </div>
+            </Card>
+          ))}
+          {visits.length === 0 ? <Card className="center muted">لا توجد زيارات مسجلة</Card> : null}
+        </div>
+
+        {upcoming.length ? (
+          <>
+            <SectionTitle>مواعيد قادمة</SectionTitle>
+            <div className="stack">
+              {upcoming.map((booking) => (
+                <Card key={booking.id} className="tight" onClick={() => navigate(`/pass/${booking.id}`)}>
+                  <div className="row-between">
+                    <div>
+                      <div className="bold">{booking.visit_name}</div>
+                      <div className="muted small">{longDate(booking.date)} · {clock12(booking.time)}</div>
+                    </div>
+                    <StatusChip status={booking.status} />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      <Sheet open={menu} onClose={() => setMenu(false)} title="خيارات الملف">
+        <div className="stack">
+          <Button variant="ghost" block onClick={() => { setMenu(false); setEditOpen(true); }}>تعديل الملف</Button>
+          <Button variant="ghost" block onClick={() => { setMenu(false); navigate('/booking'); }}>حجز موعد جديد</Button>
+          <Button variant="ghost" block onClick={async () => {
+            await patientsRepo.remove(patient.id);
+            setMenu(false);
+            toast('تم حذف الملف');
+            navigate('/patients');
+          }}><Icon name="trash" size={16} />حذف الملف</Button>
+        </div>
+      </Sheet>
+
+      <EditPatientSheet open={editOpen} patient={patient} onClose={() => setEditOpen(false)} onSaved={async () => { setEditOpen(false); await load(); }} />
+    </div>
+  );
+}
+
+function EditPatientSheet({ open, patient, onClose, onSaved }: { open: boolean; patient: PatientRow; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(patient.name);
+  const [phone, setPhone] = useState(patient.phone);
+  const [birthYear, setBirthYear] = useState(patient.birth_year ? String(patient.birth_year) : '');
+  const [notes, setNotes] = useState(patient.notes);
+
+  return (
+    <Sheet open={open} onClose={onClose} title="تعديل الملف">
+      <div className="stack">
+        <Field label="الاسم الكامل" value={name} onChange={setName} />
+        <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" />
+        <Field label="سنة الميلاد" value={birthYear} onChange={setBirthYear} inputMode="numeric" />
+        <Field label="ملاحظات" value={notes} onChange={setNotes} />
+        <Button block onClick={async () => {
+          await patientsRepo.update(patient.id, { name, phone, birth_year: birthYear ? Number(birthYear) : null, notes });
+          await onSaved();
+        }}>حفظ</Button>
+      </div>
+    </Sheet>
+  );
+}

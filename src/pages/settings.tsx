@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { HeaderActions, useApp } from '../App';
+import { auditRepo, clinicRepo, hoursRepo } from '../data/repo';
+import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
+import { seedDemoData } from '../data/seed';
+import type { WorkHours } from '../data/types';
+import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, Stepper, useToast } from '../ui/components';
+import { Icon } from '../ui/icons';
+import { HoursEditor } from '../ui/hours-editor';
+import { ar, longDate } from '../lib/format';
+import { downloadFile, readLogo } from '../lib/image';
+import { navigate } from '../router';
+
+export function SettingsPage() {
+  const { clinic } = useApp();
+  return (
+    <div>
+      <Header title="إعدادات العيادة" onBack backTo="/dashboard" actions={<HeaderActions />} />
+      <div className="screen">
+        <SectionTitle>العيادة</SectionTitle>
+        <Card className="tight" style={{ padding: '4px 12px' }}>
+          <RowLink icon="home" title="بيانات العيادة" subtitle="الاسم والعنوان والتليفون والشعار" onClick={() => navigate('/settings-clinic')} />
+          <RowLink icon="calendar" title="أيام وساعات العمل" subtitle="أيام الأسبوع ومواعيد الفتح والإغلاق" onClick={() => navigate('/settings-hours')} />
+          <RowLink icon="clock" title="مدة الكشف" subtitle={`المدة الافتراضية ${ar(clinic.exam_minutes)} دقيقة`} onClick={() => navigate('/settings-booking')} />
+          <RowLink icon="users" title="سعة الموعد" subtitle={`${ar(clinic.slot_capacity)} مرضى في نفس الوقت`} onClick={() => navigate('/settings-booking')} />
+        </Card>
+
+        <SectionTitle>الحجز والتواصل</SectionTitle>
+        <Card className="tight" style={{ padding: '4px 12px' }}>
+          <RowLink icon="whatsapp" title="رسالة الواتساب" subtitle="نص التأكيد والتذكير" tone="green" onClick={() => navigate('/settings-booking')} />
+          <RowLink icon="chart" title="شاشة الاستقبال" subtitle="تابلت يعرض الدور الحالي والذي بعده" onClick={() => navigate('/queue')} />
+          <RowLink icon="qr" title="كود الدخول عند الباب" subtitle="المريضة تمسحه فتحجز أو تسجل وصولها" onClick={() => navigate('/settings-booking')} />
+        </Card>
+
+        <SectionTitle>البيانات</SectionTitle>
+        <Card className="tight" style={{ padding: '4px 12px' }}>
+          <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
+          <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
+          <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة والصلاحيات" onClick={() => navigate('/team')} />
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function HoursPage() {
+  const { clinic, refreshClinic } = useApp();
+  const [hours, setHours] = useState<WorkHours[]>([]);
+  const [exam, setExam] = useState(clinic.exam_minutes);
+  const [capacity, setCapacity] = useState(clinic.slot_capacity);
+  const toast = useToast();
+
+  useEffect(() => { hoursRepo.list().then(setHours); }, []);
+
+  return (
+    <div>
+      <Header title="أيام وساعات العمل" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <HoursEditor value={hours} onChange={setHours} />
+        <SectionTitle>المواعيد</SectionTitle>
+        <Card>
+          <div className="row-between">
+            <div>
+              <div className="bold">مدة الكشف</div>
+              <div className="muted small">المدة الافتراضية للمواعيد</div>
+            </div>
+            <Stepper value={exam} onChange={setExam} min={5} max={120} suffix="دقيقة" />
+          </div>
+          <div className="divider" />
+          <div className="row-between">
+            <div>
+              <div className="bold">سعة الموعد</div>
+              <div className="muted small">عدد المرضى في نفس الوقت</div>
+            </div>
+            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix="مرضى" />
+          </div>
+        </Card>
+        <div style={{ marginTop: 16 }}>
+          <Button block onClick={async () => {
+            for (const day of hours) await hoursRepo.update(day.dow, day);
+            await clinicRepo.update({ exam_minutes: exam, slot_capacity: capacity });
+            await refreshClinic();
+            toast('تم حفظ التعديلات');
+          }}>حفظ التعديلات</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ClinicInfoPage() {
+  const { clinic, refreshClinic } = useApp();
+  const [form, setForm] = useState({ ...clinic });
+  const toast = useToast();
+  const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
+
+  async function pickLogo(file: File | null) {
+    if (!file) return;
+    try { set({ logo: await readLogo(file) }); } catch { toast('تعذر قراءة الصورة'); }
+  }
+
+  return (
+    <div>
+      <Header title="بيانات العيادة" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <div className="row" style={{ gap: 12, marginBottom: 14 }}>
+          <label style={{ width: 78, height: 78, borderRadius: 22, background: 'var(--plum-bg)', display: 'grid', placeItems: 'center', overflow: 'hidden', color: 'var(--plum)' }}>
+            {form.logo ? <img src={form.logo} alt="الشعار" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Icon name="plus" size={22} />}
+            <input type="file" accept="image/*" hidden onChange={(event) => pickLogo(event.target.files?.[0] ?? null)} />
+          </label>
+          <div className="grow">
+            <div className="bold">شعار العيادة</div>
+            <div className="muted small">يظهر في شاشة الدخول وفي كل الصفحات.</div>
+            {form.logo ? <button className="btn-plain" onClick={() => set({ logo: null })}>إزالة الشعار</button> : null}
+          </div>
+        </div>
+        <div className="stack">
+          <Field label="اسم العيادة" value={form.name} onChange={(value) => set({ name: value })} />
+          <div className="row" style={{ gap: 10 }}>
+            <div style={{ width: 96 }}><Field label="اللقب" value={form.doctor_title} onChange={(value) => set({ doctor_title: value })} /></div>
+            <div className="grow"><Field label="اسم الطبيب" value={form.doctor_name} onChange={(value) => set({ doctor_name: value })} /></div>
+          </div>
+          <Field label="التخصص" value={form.specialty} onChange={(value) => set({ specialty: value })} />
+          <Field label="تليفون العيادة" value={form.phone} onChange={(value) => set({ phone: value })} inputMode="tel" />
+          <Field label="العنوان" value={form.address} onChange={(value) => set({ address: value })} />
+          <Button block onClick={async () => {
+            await clinicRepo.update({
+              name: form.name, doctor_name: form.doctor_name, doctor_title: form.doctor_title,
+              specialty: form.specialty, phone: form.phone, address: form.address, logo: form.logo,
+            });
+            await refreshClinic();
+            toast('تم حفظ بيانات العيادة');
+          }}>حفظ</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BookingSettingsPage() {
+  const { clinic, refreshClinic } = useApp();
+  const [exam, setExam] = useState(clinic.exam_minutes);
+  const [capacity, setCapacity] = useState(clinic.slot_capacity);
+  const [template, setTemplate] = useState(clinic.whatsapp_template);
+  const toast = useToast();
+
+  return (
+    <div>
+      <Header title="الحجز والتواصل" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <Card>
+          <div className="row-between">
+            <div>
+              <div className="bold">مدة الكشف</div>
+              <div className="muted small">المدة الافتراضية للموعد</div>
+            </div>
+            <Stepper value={exam} onChange={setExam} min={5} max={120} suffix="دقيقة" />
+          </div>
+          <div className="divider" />
+          <div className="row-between">
+            <div>
+              <div className="bold">سعة الموعد</div>
+              <div className="muted small">عدد المرضى في نفس الوقت</div>
+            </div>
+            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix="مرضى" />
+          </div>
+        </Card>
+
+        <SectionTitle>رسالة الواتساب</SectionTitle>
+        <Card>
+          <div className="muted small" style={{ marginBottom: 8 }}>
+            استخدم {'{الاسم}'} و {'{اليوم}'} و {'{الوقت}'} و {'{الرقم}'} — تتبدل تلقائياً.
+          </div>
+          <textarea
+            value={template}
+            onChange={(event) => setTemplate(event.target.value)}
+            rows={4}
+            style={{ width: '100%', border: '1px solid var(--border)', borderRadius: 14, padding: 12, fontSize: 14, background: '#fff' }}
+          />
+        </Card>
+
+        <SectionTitle>شاشة الاستقبال وكود الباب</SectionTitle>
+        <Card className="tight">
+          <div className="row-between">
+            <div>
+              <div className="bold">شاشة الاستقبال</div>
+              <div className="muted small">تابلت في الاستقبال يعرض الدور الحالي</div>
+            </div>
+            <Button variant="ghost" className="btn-sm" onClick={() => navigate('/queue')}>فتح</Button>
+          </div>
+          <div className="divider" />
+          <div className="row-between">
+            <div>
+              <div className="bold">كود الدخول عند الباب</div>
+              <div className="muted small">كارت QR يفتح صفحة الحجز للمريضة</div>
+            </div>
+            <Chip tone="plum">جاهز</Chip>
+          </div>
+        </Card>
+
+        <div style={{ marginTop: 16 }}>
+          <Button block onClick={async () => {
+            await clinicRepo.update({ exam_minutes: exam, slot_capacity: capacity, whatsapp_template: template });
+            await refreshClinic();
+            toast('تم الحفظ');
+          }}>حفظ</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BackupPage() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+
+  return (
+    <div>
+      <Header title="النسخ الاحتياطي" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <Card>
+          <div className="bold">نسخة من البيانات</div>
+          <div className="muted small">ملف قاعدة البيانات كامل. احفظه في مكان آمن.</div>
+          <div style={{ marginTop: 12 }}>
+            <Button block onClick={() => {
+              const file = databaseFile();
+              if (!file) { toast('لا توجد بيانات'); return; }
+              downloadFile(`clinic-backup-${new Date().toISOString().slice(0, 10)}.db`, file, 'application/octet-stream');
+              toast('تم تنزيل النسخة');
+            }}><Icon name="download" size={16} />تنزيل نسخة</Button>
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={() => fileRef.current?.click()}>استعادة من نسخة</Button>
+            <input ref={fileRef} type="file" accept=".db,application/octet-stream" hidden onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              const bytes = new Uint8Array(await file.arrayBuffer());
+              await replaceDatabaseFile(bytes);
+              toast('تمت الاستعادة، جارٍ إعادة التشغيل');
+              setTimeout(() => location.reload(), 800);
+            }} />
+          </div>
+        </Card>
+
+        <SectionTitle>بيانات تجريبية</SectionTitle>
+        <Card>
+          <div className="muted small">تملأ التطبيق بمرضى ومواعيد وهمية للتجربة. تستبدل البيانات الحالية.</div>
+          <div style={{ marginTop: 12 }}>
+            <Button variant="ghost" block onClick={async () => {
+              await seedDemoData(getDriver());
+              toast('تم تحميل البيانات التجريبية');
+              setTimeout(() => location.reload(), 800);
+            }}>تحميل بيانات تجريبية</Button>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function LogPage() {
+  const [rows, setRows] = useState<Array<{ id: number; at: string; actor: string; action: string; detail: string }>>([]);
+  const load = useCallback(async () => setRows(await auditRepo.list()), []);
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <div>
+      <Header title="سجل التغييرات" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <div className="stack">
+          {rows.map((row) => (
+            <Card key={row.id} className="tight">
+              <div className="row-between">
+                <span className="bold">{row.action}</span>
+                <span className="muted tiny">{longDate(row.at.slice(0, 10))}</span>
+              </div>
+              <div className="muted small">{row.actor}{row.detail ? ` · ${row.detail}` : ''}</div>
+            </Card>
+          ))}
+          {rows.length === 0 ? <Card className="center muted">لا توجد تغييرات مسجلة</Card> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,140 @@
+export type Role = 'doctor' | 'secretary' | 'patient';
+
+export type BookingStatus =
+  | 'booked'
+  | 'confirmed'
+  | 'arrived'
+  | 'in_room'
+  | 'done'
+  | 'no_show'
+  | 'cancelled';
+
+export interface Clinic {
+  id: number;
+  name: string;
+  doctor_name: string;
+  logo: string | null;
+  doctor_title: string;
+  specialty: string;
+  phone: string;
+  address: string;
+  exam_minutes: number;
+  slot_capacity: number;
+  whatsapp_template: string;
+}
+
+export interface WorkHours {
+  dow: number;
+  is_open: number;
+  p1_from: string | null;
+  p1_to: string | null;
+  p2_from: string | null;
+  p2_to: string | null;
+}
+
+export interface Doctor {
+  id: number;
+  name: string;
+  title: string;
+  specialty: string;
+  phone: string;
+  is_active: number;
+}
+
+export interface VisitType {
+  id: number;
+  name: string;
+  minutes: number;
+  price: number | null;
+  sort: number;
+  is_active: number;
+}
+
+export interface Patient {
+  id: number;
+  file_no: string;
+  name: string;
+  phone: string;
+  birth_year: number | null;
+  notes: string;
+  is_active: number;
+  created_at: string;
+}
+
+export interface User {
+  id: number;
+  role: Role;
+  username: string;
+  password: string;
+  pass_hash: string;
+  name: string;
+  patient_id: number | null;
+  is_active: number;
+  last_login: string | null;
+}
+
+export interface Booking {
+  id: number;
+  ref: string;
+  patient_id: number;
+  visit_type_id: number;
+  doctor_id: number | null;
+  date: string;
+  time: string;
+  status: BookingStatus;
+  queue_no: number | null;
+  notes: string;
+  price: number | null;
+  source: string;
+  created_at: string;
+}
+
+export interface BookingRow extends Booking {
+  patient_name: string;
+  patient_phone: string;
+  file_no: string;
+  visit_name: string;
+}
+
+export interface Visit {
+  id: number;
+  patient_id: number;
+  booking_id: number | null;
+  visit_type_id: number;
+  date: string;
+  price: number | null;
+  status: string;
+  notes: string;
+}
+
+export interface VisitRow extends Visit {
+  visit_name: string;
+}
+
+export interface PatientRow extends Patient {
+  visits_count: number;
+  next_date: string | null;
+  next_status: BookingStatus | null;
+  last_date: string | null;
+  total_revenue: number;
+}
+
+export const STATUS_LABEL: Record<BookingStatus, string> = {
+  booked: 'محجوز',
+  confirmed: 'مؤكد',
+  arrived: 'وصلت العيادة',
+  in_room: 'في الحجرة',
+  done: 'تمت الزيارة',
+  no_show: 'لم تحضر',
+  cancelled: 'ملغي',
+};
+
+export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'muted'> = {
+  booked: 'plum',
+  confirmed: 'rose',
+  arrived: 'green',
+  in_room: 'green',
+  done: 'muted',
+  no_show: 'muted',
+  cancelled: 'muted',
+};

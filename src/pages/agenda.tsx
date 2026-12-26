@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useState } from 'react';
+import { HeaderActions, useApp } from '../App';
+import { bookingsRepo, statsRepo } from '../data/repo';
+import type { BookingRow } from '../data/types';
+import { navigate } from '../router';
+import { Button, Card, Chip, Header, RefBadge, SectionTitle, Stat, StatusChip, useToast } from '../ui/components';
+import { Icon } from '../ui/icons';
+import { ar, clock12, longDate, todayISO } from '../lib/format';
+
+export function TodayPage() {
+  const { canSeeMoney, session } = useApp();
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [stats, setStats] = useState({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0 });
+  const today = todayISO();
+  const toast = useToast();
+
+  const load = useCallback(async () => {
+    setBookings(await bookingsRepo.byDate(today));
+    setStats(await statsRepo.day(today));
+  }, [today]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function arrive(id: number) {
+    const number = await bookingsRepo.arrive(id);
+    toast(`تم تسجيل الحضور · دور ${ar(number)}`);
+    await load();
+  }
+
+  return (
+    <div>
+      <Header
+        title="مواعيد اليوم"
+        link={<button className="hdr-link" onClick={() => navigate('/patients')}>واجهة المرضى</button>}
+        actions={<HeaderActions />}
+      />
+      <div className="screen">
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <Chip tone="rose">اليوم</Chip>
+          <span className="bold">{longDate(today)}</span>
+        </div>
+
+        <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+          <Stat value={ar(stats.all)} label="الكل" />
+          <Stat value={ar(stats.arrived)} label="حضروا" />
+          <Stat value={ar(stats.waiting)} label="قيد الانتظار" />
+        </div>
+
+        <SectionTitle meta="اضغط الاسم لفتح الملف">حجوزات اليوم</SectionTitle>
+        <div className="stack">
+          {bookings.map((booking) => {
+            const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
+            return (
+              <Card key={booking.id} className="tight">
+                <div className="row" style={{ gap: 10 }}>
+                  <button className="grow" style={{ textAlign: 'start', minWidth: 0 }} onClick={() => navigate(`/patient/${booking.patient_id}`)}>
+                    <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                      <span className="bold" style={{ fontSize: 15.5 }}>{booking.patient_name}</span>
+                      <RefBadge value={booking.ref} />
+                    </div>
+                    <div className="muted small">{booking.visit_name} · {clock12(booking.time)}</div>
+                    <div style={{ marginTop: 4 }}>
+                      {booking.queue_no ? (
+                        <span className="bold small" style={{ color: 'var(--green)' }}>وصلت العيادة · دور {ar(booking.queue_no)}</span>
+                      ) : (
+                        <StatusChip status={booking.status} />
+                      )}
+                    </div>
+                  </button>
+                  {arrived ? (
+                    <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--green-bg)', color: 'var(--green)', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}>
+                      <Icon name="check" size={16} />
+                    </span>
+                  ) : (
+                    <Button variant="primary" className="btn-sm" onClick={() => arrive(booking.id)}>تأكيد حضور</Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
+          {bookings.length === 0 ? <Card className="center muted">لا توجد حجوزات اليوم</Card> : null}
+        </div>
+
+        <div className="row" style={{ gap: 8, marginTop: 14 }}>
+          <Button variant="ghost" block onClick={() => navigate('/queue')}><Icon name="qr" size={16} />قائمة الانتظار</Button>
+          <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد</Button>
+        </div>
+
+        {!canSeeMoney ? (
+          <div className="notice" style={{ marginTop: 14 }}>
+            <Icon name="lock" size={16} />
+            حساب السكرتيرة يعرض أجندة اليوم فقط، بدون أسعار أو إجماليات.
+          </div>
+        ) : null}
+
+      </div>
+    </div>
+  );
+}
+
+export function QueuePage() {
+  const [rows, setRows] = useState<BookingRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const today = todayISO();
+  const toast = useToast();
+
+  const load = useCallback(async () => setRows(await bookingsRepo.queueOf(today)), [today]);
+  useEffect(() => { load(); }, [load]);
+
+  const inRoom = rows.find((row) => row.status === 'in_room');
+  const waiting = rows.filter((row) => row.status === 'arrived');
+  const current = inRoom ?? waiting[0];
+  const next = waiting.find((row) => row.id !== current?.id);
+
+  async function completeCurrent() {
+    if (!current) return;
+    setBusy(true);
+    await bookingsRepo.complete(current.id);
+    const following = await bookingsRepo.callNext(today);
+    if (following) await bookingsRepo.moveToRoom(following.id);
+    setBusy(false);
+    toast('تمت الزيارة');
+    await load();
+  }
+
+  async function callNext() {
+    const following = await bookingsRepo.callNext(today);
+    if (!following) { toast('لا يوجد أحد في الانتظار'); return; }
+    await bookingsRepo.moveToRoom(following.id);
+    await load();
+    toast(`دخل ${following.patient_name}`);
+  }
+
+  return (
+    <div>
+      <Header title="قائمة الانتظار" subtitle={longDate(today)} onBack backTo="/today" actions={<HeaderActions />} />
+      <div className="screen">
+        <div className="row" style={{ gap: 8, marginBottom: 12, justifyContent: 'flex-end' }}>
+          <Chip tone="rose">{ar(inRoom ? 1 : 0)} في الحجرة</Chip>
+          <Chip tone="plum">{ar(waiting.length)} في الانتظار</Chip>
+        </div>
+
+        {current ? (
+          <div style={{
+            background: 'linear-gradient(150deg, #c2185b 0%, #a81450 60%, #8d1145 100%)',
+            borderRadius: 26, padding: 18, color: '#fff', boxShadow: '0 16px 30px rgba(194,24,91,0.28)',
+          }}>
+            <div className="row-between">
+              <span style={{ opacity: 0.85, fontWeight: 700 }}>الدور الحالي</span>
+              <span style={{
+                width: 46, height: 46, borderRadius: 16, background: 'rgba(255,255,255,0.22)',
+                display: 'grid', placeItems: 'center', fontSize: 20, fontWeight: 800,
+              }}>{ar(current.queue_no ?? 1)}</span>
+            </div>
+            <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{current.patient_name}</div>
+            <div style={{ opacity: 0.9, marginBottom: 14 }}>
+              {current.visit_name} · {clock12(current.time)} · في الحجرة
+            </div>
+            <div className="row" style={{ gap: 10 }}>
+              <Button variant="ghost" block onClick={completeCurrent} disabled={busy}>تمت الزيارة</Button>
+              <button
+                onClick={callNext}
+                style={{
+                  flex: 1, height: 54, borderRadius: 18, border: '1px solid rgba(255,255,255,0.6)',
+                  color: '#fff', fontWeight: 800, background: 'rgba(255,255,255,0.12)',
+                }}
+              >
+                <span style={{ whiteSpace: 'nowrap' }}>التالي{next?.queue_no ? `: ${ar(next.queue_no)}` : ''}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <Card className="center">
+            <div className="bold">لا يوجد أحد في الحجرة</div>
+            <div className="muted small">سجّل الحضور من صفحة مواعيد اليوم</div>
+            <div style={{ marginTop: 10 }}>
+              <Button variant="ghost" onClick={() => navigate('/today')}>مواعيد اليوم</Button>
+            </div>
+          </Card>
+        )}
+
+        <SectionTitle meta="بالترتيب حسب الحضور">التالي في الطابور</SectionTitle>
+        <div className="stack">
+          {rows.filter((row) => row.status !== 'in_room' && row.id !== current?.id).map((row) => (
+            <Card key={row.id} className="tight" onClick={() => navigate(`/patient/${row.patient_id}`)}>
+              <div className="row-between">
+                <span className="row" style={{ gap: 10 }}>
+                  <span style={{
+                    width: 40, height: 40, borderRadius: 14, display: 'grid', placeItems: 'center', fontWeight: 800,
+                    background: row.status === 'arrived' ? 'var(--plum-bg)' : 'var(--grey-bg)',
+                    color: row.status === 'arrived' ? 'var(--plum)' : '#b3a5ac',
+                  }}>{row.queue_no ? ar(row.queue_no) : '—'}</span>
+                  <span>
+                    <span className="bold" style={{ display: 'block' }}>{row.patient_name}</span>
+                    <span className="muted small">{row.visit_name} · {row.status === 'arrived' ? 'حضرت' : 'الموعد'} {clock12(row.time)}</span>
+                  </span>
+                </span>
+                <Chip tone={row.status === 'arrived' ? 'plum' : 'muted'}>
+                  {row.status === 'arrived' ? 'في الانتظار' : row.status === 'no_show' ? 'لم تحضر' : 'تمت الزيارة'}
+                </Chip>
+              </div>
+            </Card>
+          ))}
+          {rows.length === 0 ? <Card className="center muted">لم يسجل أحد حضوره بعد</Card> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

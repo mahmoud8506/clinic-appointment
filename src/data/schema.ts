@@ -1,0 +1,126 @@
+/**
+ * Schema + migrations.
+ *
+ * The whole data layer is plain SQL over a single SQLite file, wrapped in a
+ * Room-shaped API (entities, DAOs, a versioned database, migrations). The same
+ * schema and the same DAO code run in the browser (sql.js) and in the Android
+ * build (the WebView's SQLite engine), and the driver interface in driver.ts is
+ * the only place a remote database is wired in later — Turso speaks the same
+ * SQLite dialect, so moving there means adding a driver, not rewriting queries.
+ */
+export const SCHEMA_VERSION = 1;
+
+export const MIGRATIONS: Record<number, string[]> = {
+  1: [
+    `CREATE TABLE clinic (
+       id INTEGER PRIMARY KEY CHECK (id = 1),
+       name TEXT NOT NULL,
+       doctor_name TEXT NOT NULL DEFAULT '',
+       logo TEXT,
+       doctor_title TEXT NOT NULL,
+       specialty TEXT NOT NULL,
+       phone TEXT NOT NULL,
+       address TEXT NOT NULL,
+       exam_minutes INTEGER NOT NULL DEFAULT 20,
+       slot_capacity INTEGER NOT NULL DEFAULT 2,
+       whatsapp_template TEXT NOT NULL DEFAULT ''
+     )`,
+    `CREATE TABLE work_hours (
+       dow INTEGER PRIMARY KEY,             -- 0 = Sunday … 6 = Saturday
+       is_open INTEGER NOT NULL DEFAULT 1,
+       p1_from TEXT, p1_to TEXT,
+       p2_from TEXT, p2_to TEXT
+     )`,
+    `CREATE TABLE doctors (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       title TEXT NOT NULL DEFAULT '',
+       specialty TEXT NOT NULL DEFAULT '',
+       phone TEXT NOT NULL DEFAULT '',
+       is_active INTEGER NOT NULL DEFAULT 1
+     )`,
+    `CREATE TABLE visit_types (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       minutes INTEGER NOT NULL DEFAULT 20,
+       price INTEGER,                        -- NULL = بدون سعر
+       sort INTEGER NOT NULL DEFAULT 0,
+       is_active INTEGER NOT NULL DEFAULT 1
+     )`,
+    `CREATE TABLE patients (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       file_no TEXT NOT NULL UNIQUE,
+       name TEXT NOT NULL,
+       phone TEXT NOT NULL UNIQUE,
+       birth_year INTEGER,
+       notes TEXT NOT NULL DEFAULT '',
+       is_active INTEGER NOT NULL DEFAULT 1,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE users (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       role TEXT NOT NULL,                   -- doctor | secretary | patient
+       username TEXT NOT NULL UNIQUE,
+       password TEXT NOT NULL,               -- clinic-issued, shown to staff so it can be resent
+       pass_hash TEXT NOT NULL,
+       name TEXT NOT NULL,
+       patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
+       is_active INTEGER NOT NULL DEFAULT 1,
+       last_login TEXT
+     )`,
+    `CREATE TABLE bookings (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       ref TEXT NOT NULL UNIQUE,             -- OBG-1234
+       patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+       visit_type_id INTEGER NOT NULL REFERENCES visit_types(id),
+       doctor_id INTEGER REFERENCES doctors(id),
+       date TEXT NOT NULL,                   -- YYYY-MM-DD
+       time TEXT NOT NULL,                   -- HH:MM
+       status TEXT NOT NULL,                 -- booked | confirmed | arrived | in_room | done | no_show | cancelled
+       queue_no INTEGER,                     -- sequential by arrival, per day
+       notes TEXT NOT NULL DEFAULT '',
+       price INTEGER,
+       source TEXT NOT NULL DEFAULT 'staff', -- staff | patient | secretary
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE visits (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+       booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+       visit_type_id INTEGER NOT NULL REFERENCES visit_types(id),
+       date TEXT NOT NULL,
+       price INTEGER,
+       status TEXT NOT NULL DEFAULT 'done',
+       notes TEXT NOT NULL DEFAULT ''
+     )`,
+    `CREATE TABLE payments (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       visit_id INTEGER REFERENCES visits(id) ON DELETE CASCADE,
+       amount INTEGER NOT NULL,
+       method TEXT NOT NULL DEFAULT 'cash',
+       date TEXT NOT NULL
+     )`,
+    `CREATE TABLE audit_log (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       at TEXT NOT NULL,
+       actor TEXT NOT NULL,
+       action TEXT NOT NULL,
+       entity TEXT NOT NULL,
+       entity_id TEXT NOT NULL,
+       detail TEXT NOT NULL DEFAULT ''
+     )`,
+    `CREATE TABLE notifications (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       at TEXT NOT NULL,
+       kind TEXT NOT NULL,
+       title TEXT NOT NULL,
+       body TEXT NOT NULL DEFAULT '',
+       is_read INTEGER NOT NULL DEFAULT 0
+     )`,
+    `CREATE TABLE counters (name TEXT PRIMARY KEY, value INTEGER NOT NULL)`,
+    `CREATE INDEX idx_bookings_date ON bookings(date)`,
+    `CREATE INDEX idx_bookings_patient ON bookings(patient_id)`,
+    `CREATE INDEX idx_visits_patient ON visits(patient_id)`,
+    `CREATE INDEX idx_visits_date ON visits(date)`,
+  ],
+};
