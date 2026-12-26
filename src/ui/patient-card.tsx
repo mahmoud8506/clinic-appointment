@@ -42,71 +42,67 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, W - 6, H - 6);
 
-  // header band
-  const band = 300;
+  // header band — the logo in its own column, the full names wrapped beside it
+  const band = 380;
   const grad = ctx.createLinearGradient(0, 0, W, band);
   grad.addColorStop(0, '#c2185b');
   grad.addColorStop(1, '#7a2f5e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, band);
 
-  // logo on the right edge, the clinic and doctor names in their own column beside it
-  const logoSize = 150;
-  const logoX = W - 70 - logoSize;
-  const logoY = 75;
-  const textRight = logoX - 44;
-  const textWidth = textRight - 70;
-  ctx.save();
-  if (clinic.logo) {
-    const img = await loadImage(clinic.logo).catch(() => null);
-    if (img) {
-      ctx.beginPath();
-      roundRect(ctx, logoX, logoY, logoSize, logoSize, 34);
-      ctx.clip();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(logoX, logoY, logoSize, logoSize);
-      ctx.drawImage(img, logoX, logoY, logoSize, logoSize);
-      ctx.restore();
-    } else {
-      ctx.restore();
-      drawInitial(ctx, clinic, logoX, logoY, logoSize);
-    }
-  } else {
+  const logoSize = 168;
+  const logoX = W - 64 - logoSize;
+  const logoY = (band - logoSize) / 2;
+  const textRight = logoX - 40;
+  const textWidth = textRight - 64;
+
+  const logoImg = clinic.logo ? await loadImage(clinic.logo).catch(() => null) : null;
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    roundRect(ctx, logoX, logoY, logoSize, logoSize, 34);
+    ctx.clip();
+    ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
     ctx.restore();
+  } else {
     drawInitial(ctx, clinic, logoX, logoY, logoSize);
   }
 
-  ctx.fillStyle = '#ffffff';
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
-  drawWrapped(ctx, clinic.name || 'عيادة', textRight, 136, textWidth, 46, 54);
+  ctx.fillStyle = '#ffffff';
+  let headY = 150;
+  for (const line of wrapLines(ctx, clinic.name || 'عيادة', textWidth, 46, 3, 800)) {
+    fitText(ctx, line, textRight, headY, textWidth, 46, 800);
+    headY += 54;
+  }
   const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
   if (doctorLine) {
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    drawWrapped(ctx, doctorLine, textRight, 246, textWidth, 32, 38);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    headY += 4;
+    for (const line of wrapLines(ctx, doctorLine, textWidth, 32, 2, 700)) {
+      fitText(ctx, line, textRight, headY, textWidth, 32, 700);
+      headY += 40;
+    }
   }
   ctx.textAlign = 'center';
 
-  // body
+  // body — every number on the card prints in Latin digits
   ctx.fillStyle = muted;
   ctx.font = font(34, 700);
-  ctx.fillText('كارت المريضة', W / 2, 380);
+  ctx.fillText('كارت المريضة', W / 2, 452);
 
   ctx.fillStyle = ink;
-  ctx.font = font(56, 800);
-  ctx.fillText(patient.name, W / 2, 460);
-
+  fitText(ctx, patient.name, W / 2, 528, W - 150, 56, 800);
   ctx.fillStyle = muted;
-  ctx.font = font(32);
-  ctx.fillText(`ملف ${ar(patient.file_no)}`, W / 2, 512);
+  fitText(ctx, `ملف ${fileLabel(patient.file_no)}`, W / 2, 580, W - 160, 32, 700);
 
-  // QR of her identity, not of a single booking
+  // the QR carries her current booking, so it is renewed with every booking
   const qr = await qrDataUrl(next?.ref ? next.ref : `patient:${patient.id}`);
   const qrImg = await loadImage(qr).catch(() => null);
-  const qrSize = 460;
+  const qrSize = 400;
   const qrX = W / 2 - qrSize / 2;
-  const qrY = 560;
+  const qrY = 600;
   ctx.strokeStyle = '#f0dbe4';
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -114,55 +110,91 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.stroke();
   if (qrImg) ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
-  // next appointment — the box and the arrival note only exist when there is one
-  const boxY = qrY + qrSize + 60;
+  const boxY = 1044;
   if (next) {
+    const boxH = next.status && next.ref ? 300 : next.status || next.ref ? 250 : 196;
     ctx.fillStyle = '#fdf2f7';
     ctx.beginPath();
-    roundRect(ctx, 70, boxY, W - 140, next.status || next.ref ? 320 : 200, 32);
+    roundRect(ctx, 70, boxY, W - 140, boxH, 32);
     ctx.fill();
-  }
 
-  ctx.direction = 'rtl';
-  if (next) {
+    let by = boxY + 58;
     ctx.fillStyle = rose;
     ctx.font = font(34, 800);
-    ctx.fillText('موعدك القادم', W / 2, boxY + 62);
+    ctx.fillText('موعدك القادم', W / 2, by);
+    by += 58;
     ctx.fillStyle = ink;
-    ctx.font = font(42, 800);
-    ctx.fillText(next.visit_name, W / 2, boxY + 122);
+    fitText(ctx, next.visit_name, W / 2, by, W - 180, 42, 800);
+    by += 56;
     ctx.fillStyle = rose;
-    ctx.font = font(36, 700);
-    ctx.fillText(`${longDate(next.date)} · ${clock12(next.time)}`, W / 2, boxY + 180);
+    fitText(ctx, `${longDate(next.date)} · ${clock12(next.time)}`.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), W / 2, by, W - 180, 36, 700);
     if (next.status) {
+      by += 50;
       ctx.fillStyle = plum;
-      ctx.font = font(30, 700);
-      ctx.fillText(next.status, W / 2, boxY + 236);
+      fitText(ctx, next.status, W / 2, by, W - 200, 30, 700);
     }
     if (next.ref) {
+      by += 48;
       ctx.fillStyle = muted;
-      ctx.font = font(30, 700);
-      ctx.fillText(`#${ar(next.ref)}`, W / 2, boxY + 290);
+      fitText(ctx, next.ref.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), W / 2, by, W - 200, 30, 700);
     }
+
+    // its own line, with the room it needs, so nothing runs into the address
+    ctx.fillStyle = plum;
+    ctx.font = font(32, 700);
+    ctx.fillText('برجاء الحضور قبل الموعد بربع ساعة', W / 2, 1398);
   } else {
     ctx.fillStyle = muted;
     ctx.font = font(36, 700);
-    ctx.fillText('لا يوجد موعد قادم', W / 2, boxY + 40);
-  }
-
-  if (next) {
-    ctx.fillStyle = plum;
-    ctx.font = font(34, 700);
-    ctx.fillText('برجاء الحضور قبل الموعد بربع ساعة', W / 2, H - 165);
+    ctx.fillText('لا يوجد موعد قادم', W / 2, boxY + 50);
   }
 
   // footer
   ctx.fillStyle = muted;
   ctx.font = font(28);
-  if (clinic.address) drawFitted(ctx, clinic.address, W / 2, H - 96, W - 120, 28, 400);
-  if (clinic.phone) drawFitted(ctx, clinic.phone.replace(/\D/g, ''), W / 2, H - 48, W - 120, 28, 400);
+  if (clinic.address) fitText(ctx, clinic.address, W / 2, 1440, W - 120, 28, 400);
+  if (clinic.phone) fitText(ctx, clinic.phone.replace(/\D/g, ''), W / 2, 1486, W - 120, 28, 400);
 
   return canvas;
+}
+
+/** The file number as it prints on every card: a letter, a dash, the number. */
+export function fileLabel(no: number | string | null | undefined): string {
+  const n = Number(no);
+  if (!n || Number.isNaN(n)) return String(no ?? '');
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  return `${letters[(n - 1) % letters.length]}-${n}`;
+}
+
+/** Splits text into lines that fit the width, shrinking the font until it fits in maxLines. */
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, maxLines: number, weight: number): string[] {
+  let px = size;
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    ctx.font = `700 ${px}px "Cairo", "Tajawal", system-ui, sans-serif`;
+    const words = text.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) current = candidate;
+      else { if (current) lines.push(current); current = word; }
+    }
+    if (current) lines.push(current);
+    if (lines.length <= maxLines || px <= 22) return lines;
+    px -= 2;
+  }
+  return [text];
+}
+
+/** Draws one line, shrinking it if it is wider than the space it has. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, maxWidth: number, size: number, weight: number) {
+  let px = size;
+  for (let i = 0; i < 16; i += 1) {
+    ctx.font = `700 ${px}px "Cairo", "Tajawal", system-ui, sans-serif`;
+    if (ctx.measureText(text).width <= maxWidth || px <= 20) break;
+    px -= 2;
+  }
+  ctx.fillText(text, cx, y);
 }
 
 function drawInitial(ctx: CanvasRenderingContext2D, clinic: Clinic, x: number, y: number, size: number) {
@@ -178,40 +210,6 @@ function drawInitial(ctx: CanvasRenderingContext2D, clinic: Clinic, x: number, y
   ctx.fillText(letter, x + size / 2, y + size * 0.68);
 }
 
-/** Draws text that always fits the card width: it shrinks instead of being cut. */
-function drawFitted(
-  ctx: CanvasRenderingContext2D, text: string, cx: number, y: number,
-  maxWidth: number, size: number, weight: number,
-) {
-  let px = size;
-  for (let i = 0; i < 14; i += 1) {
-    ctx.font = `700 ${px}px "Cairo", "Tajawal", system-ui, sans-serif`;
-    if (ctx.measureText(text).width <= maxWidth || px <= 20) break;
-    px -= 2;
-  }
-  ctx.fillText(text, cx, y);
-}
-
-/** Wraps a line over at most two rows, shrinking to fit each row. */
-function drawWrapped(
-  ctx: CanvasRenderingContext2D, text: string, cx: number, y: number,
-  maxWidth: number, size: number, lineHeight: number,
-) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = '';
-  ctx.font = `700 ${size}px "Cairo", "Tajawal", system-ui, sans-serif`;
-  for (const word of words) {
-    const next = current ? `${current} ${word}` : word;
-    if (ctx.measureText(next).width <= maxWidth) current = next;
-    else { if (current) lines.push(current); current = word; }
-  }
-  if (current) lines.push(current);
-  lines.slice(0, 2).forEach((line, index) => {
-    drawFitted(ctx, line, cx, y + index * lineHeight, maxWidth, size, 600);
-  });
-  ctx.textAlign = 'center';
-}
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();

@@ -25,7 +25,11 @@ export function PortalPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const upcoming = rows.filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
+  const todayISOValue = todayISO();
+  // القادم = أول موعد لم يأتِ بعد؛ التاريخ اللي عدّى ما يظهرش أبداً كموعد قادم.
+  const upcoming = rows
+    .filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status) && row.date >= todayISOValue)
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const next = upcoming[0];
   const today = todayISO();
 

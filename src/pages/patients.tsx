@@ -8,7 +8,7 @@ import { Icon } from '../ui/icons';
 import { PatientCardView } from '../ui/patient-card';
 import { BookingEditorSheet } from '../ui/booking-editor';
 import { InvoiceSheet } from '../ui/invoice';
-import { ar, clock12, countNoun, longDate, money, shortDate } from '../lib/format';
+import { ar, todayISO, clock12, countNoun, longDate, money, shortDate } from '../lib/format';
 import { downloadFile } from '../lib/image';
 import { formatPhone, ageOf } from '../data/repo';
 
@@ -176,7 +176,10 @@ export function PatientFilePage({ id }: { id: number }) {
     return <div className="screen"><Header title="ملف المريضة" onBack actions={<HeaderActions />} /><Card className="center muted">جارٍ التحميل…</Card></div>;
   }
 
-  const upcoming = bookings.filter((booking) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status));
+  // Only future bookings count as «قادم»: a date that already passed is never shown as the next appointment.
+  const upcoming = bookings
+    .filter((booking) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status) && booking.date >= todayISO())
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const age = ageOf(patient.birth_year);
 
   async function sendCredentials() {
