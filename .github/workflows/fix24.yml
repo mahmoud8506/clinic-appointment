@@ -1,0 +1,23 @@
+name: fix24
+on:
+  push:
+    paths:
+      - '.github/workflows/fix24.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: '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'
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Patient page carries her card, with download and WhatsApp"
+          git push
