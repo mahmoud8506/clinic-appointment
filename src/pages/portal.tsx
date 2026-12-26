@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, formatPhone, usersRepo } from '../data/repo';
-import type { BookingRow } from '../data/types';
+import { bookingsRepo, formatPhone, patientsRepo, usersRepo } from '../data/repo';
+import type { BookingRow, Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { PatientCardView } from '../ui/patient-card';
 import { ar, clock12, longDate, countAr } from '../lib/format';
 
 export function PortalPage() {
   const { session, clinic } = useApp();
   const [rows, setRows] = useState<BookingRow[]>([]);
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
     if (!session.patientId) return;
     setRows(await bookingsRepo.forPatient(session.patientId));
+    setPatient((await patientsRepo.get(session.patientId)) ?? null);
   }, [session.patientId]);
 
   useEffect(() => { load(); }, [load]);
@@ -71,6 +74,15 @@ export function PortalPage() {
           ))}
           {rows.length === 0 ? <Card className="center muted">لا توجد مواعيد بعد</Card> : null}
         </div>
+
+        <SectionTitle>كارت المريضة</SectionTitle>
+        <Card>
+          {patient ? <PatientCardView
+            clinic={clinic}
+            patient={patient}
+            next={next ? { visit_name: next.visit_name, date: next.date, time: next.time } : null}
+          /> : null}
+        </Card>
 
         <div style={{ marginTop: 16 }}>
           <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>
