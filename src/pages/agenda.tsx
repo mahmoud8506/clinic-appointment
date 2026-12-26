@@ -3,23 +3,33 @@ import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, statsRepo } from '../data/repo';
 import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
-import { Button, Card, Chip, Header, RefBadge, SectionTitle, Stat, StatusChip, useToast } from '../ui/components';
+import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, clock12, longDate, todayISO } from '../lib/format';
+import { ar, addDays, clock12, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
   const { canSeeMoney, session } = useApp();
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [stats, setStats] = useState({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0 });
   const today = todayISO();
+  const [date, setDate] = useState(today);
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [monthOpen, setMonthOpen] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
-    setBookings(await bookingsRepo.byDate(today));
-    setStats(await statsRepo.day(today));
-  }, [today]);
+    setBookings(await bookingsRepo.byDate(date));
+    setStats(await statsRepo.day(date));
+  }, [date]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)).then(setCounts);
+  }, [weekStart, bookings.length]);
+
+  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
   async function arrive(id: number) {
     const number = await bookingsRepo.arrive(id);
@@ -35,9 +45,39 @@ export function TodayPage() {
         actions={<HeaderActions />}
       />
       <div className="screen">
-        <div className="row-between" style={{ marginBottom: 12 }}>
-          <Chip tone="rose">اليوم</Chip>
-          <span className="bold">{longDate(today)}</span>
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <div className="row" style={{ gap: 6 }}>
+            <button className="icon-btn plain" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي">
+              <Icon name="forward" size={18} />
+            </button>
+            <button className="icon-btn plain" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="الأسبوع السابق">
+              <Icon name="back" size={18} />
+            </button>
+          </div>
+          <button className="btn-plain" onClick={() => setMonthOpen(true)}>عرض الشهر</button>
+        </div>
+
+        <div className="daystrip">
+          {week.map((day) => {
+            const isToday = day === today;
+            const active = day === date;
+            return (
+              <button
+                key={day}
+                className={`daychip ${active ? 'active' : ''} ${isToday && !active ? 'today' : ''}`}
+                onClick={() => setDate(day)}
+              >
+                <span className="daychip-name">{WEEKDAYS[parseISO(day).getDay()]}</span>
+                <span className="daychip-date">{ar(parseISO(day).getDate())}</span>
+                <span className="daychip-count">{ar(counts[day] ?? 0)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="row-between" style={{ margin: '12px 0' }}>
+          <Chip tone="rose">{date === today ? 'اليوم' : shortDate(date)}</Chip>
+          <span className="bold">{longDate(date)}</span>
         </div>
 
         <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -85,6 +125,10 @@ export function TodayPage() {
           <Button variant="ghost" block onClick={() => navigate('/queue')}><Icon name="qr" size={16} />قائمة الانتظار</Button>
           <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد</Button>
         </div>
+
+        <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
+          <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />
+        </Sheet>
 
         {!canSeeMoney ? (
           <div className="notice" style={{ marginTop: 14 }}>
@@ -206,4 +250,59 @@ export function QueuePage() {
       </div>
     </div>
   );
+}
+
+/** Saturday is the first day of the clinic week. */
+function startOfWeek(iso: string): string {
+  const dow = parseISO(iso).getDay();
+  return addDays(iso, -((dow + 1) % 7));
+}
+
+function MonthGrid({ value, onPick }: { value: string; onPick: (day: string) => void }) {
+  const [anchor, setAnchor] = useState(() => value.slice(0, 7));
+  const [marks, setMarks] = useState<Record<string, number>>({});
+  const first = `${anchor}-01`;
+  const daysInMonth = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
+  const lead = (parseISO(first).getDay() + 1) % 7;
+  const cells: Array<string | null> = [
+    ...Array.from({ length: lead }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => addDays(first, i)),
+  ];
+
+  useEffect(() => {
+    bookingsRepo.countsBetween(first, addDays(first, daysInMonth - 1)).then(setMarks);
+  }, [first, daysInMonth]);
+
+  const label = `${MONTHS[parseISO(first).getMonth()]} ${ar(parseISO(first).getFullYear())}`;
+
+  return (
+    <div>
+      <div className="row-between" style={{ marginBottom: 10 }}>
+        <button className="icon-btn plain" onClick={() => setAnchor(shiftMonth(anchor, 1))} aria-label="الشهر التالي"><Icon name="forward" size={18} /></button>
+        <span className="bold">{label}</span>
+        <button className="icon-btn plain" onClick={() => setAnchor(shiftMonth(anchor, -1))} aria-label="الشهر السابق"><Icon name="back" size={18} /></button>
+      </div>
+      <div className="monthgrid">
+        {['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map((letter, i) => (
+          <span key={i} className="muted tiny center">{letter}</span>
+        ))}
+        {cells.map((day, i) => (
+          <button
+            key={day ?? `x${i}`}
+            className={`monthcell ${day === value ? 'active' : ''} ${marks[day ?? ''] ? 'has' : ''}`}
+            disabled={!day}
+            onClick={() => day && onPick(day)}
+          >
+            {day ? ar(parseISO(day).getDate()) : ''}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function shiftMonth(anchor: string, delta: number): string {
+  const [y, m] = anchor.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
