@@ -236,29 +236,27 @@ export function QueuePage() {
           </Card>
         )}
 
-        <SectionTitle meta="بالترتيب حسب الحضور">التالي في الطابور</SectionTitle>
+        <SectionTitle meta="بالترتيب حسب الحضور">التالي في الدور</SectionTitle>
         <div className="stack">
-          {rows.filter((row) => row.status !== 'in_room' && row.id !== current?.id).map((row) => (
+          {waiting.filter((row) => row.id !== current?.id).map((row) => (
             <Card key={row.id} className="tight" onClick={() => navigate(`/patient/${row.patient_id}`)}>
               <div className="row-between">
                 <span className="row" style={{ gap: 10 }}>
                   <span style={{
-                    width: 40, height: 40, borderRadius: 14, display: 'grid', placeItems: 'center', fontWeight: 800,
-                    background: row.status === 'arrived' ? 'var(--plum-bg)' : 'var(--grey-bg)',
-                    color: row.status === 'arrived' ? 'var(--plum)' : '#b3a5ac',
-                  }}>{row.queue_no ? ar(row.queue_no) : '—'}</span>
+                    minWidth: 54, height: 40, borderRadius: 14, display: 'grid', placeItems: 'center', fontWeight: 800,
+                    background: 'var(--plum-bg)', color: 'var(--plum)', padding: '0 8px',
+                  }}>دور {row.queue_no ? ar(row.queue_no) : '—'}</span>
                   <span>
                     <span className="bold" style={{ display: 'block' }}>{row.patient_name}</span>
-                    <span className="muted small">{row.visit_name} · {row.status === 'arrived' ? 'حضرت' : 'الموعد'} {clock12(row.time)}</span>
+                    <span className="muted small">{row.visit_name} · حضرت {clock12(row.time)}</span>
                   </span>
                 </span>
-                <Chip tone={row.status === 'arrived' ? 'plum' : 'muted'}>
-                  {row.status === 'arrived' ? 'في الانتظار' : row.status === 'no_show' ? 'لم تحضر' : 'تمت الزيارة'}
-                </Chip>
+                <Chip tone="plum">في الانتظار</Chip>
               </div>
             </Card>
           ))}
           {rows.length === 0 ? <Card className="center muted">لم يسجل أحد حضوره بعد</Card> : null}
+          {rows.length > 0 && !current ? <Card className="center muted">لا يوجد أحد في الانتظار</Card> : null}
         </div>
       </div>
     </div>
