@@ -14,7 +14,18 @@ export function readLogo(file: File, max = 256): Promise<string> {
         const ctx = canvas.getContext('2d');
         if (!ctx) return reject(new Error('تعذر تجهيز الصورة'));
         ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, max, max);
-        resolve(canvas.toDataURL('image/jpeg', 0.86));
+        // PNG keeps a transparent background transparent; a JPEG would turn it black.
+        const png = canvas.toDataURL('image/png');
+        if (png.length <= 400_000) return resolve(png);
+        const flat = document.createElement('canvas');
+        flat.width = max;
+        flat.height = max;
+        const fctx = flat.getContext('2d');
+        if (!fctx) return resolve(png);
+        fctx.fillStyle = '#ffffff';
+        fctx.fillRect(0, 0, max, max);
+        fctx.drawImage(canvas, 0, 0);
+        resolve(flat.toDataURL('image/jpeg', 0.9));
       };
       image.src = String(reader.result);
     };
