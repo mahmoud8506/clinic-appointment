@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Clinic, Patient } from '../data/types';
 import { ar, clock12, longDate } from '../lib/format';
+import { formatPhone } from '../data/repo';
 import { qrDataUrl } from '../lib/qr';
 import { Button, useToast } from './components';
 import { Icon } from './icons';
@@ -133,7 +134,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   // footer
   ctx.fillStyle = muted;
   ctx.font = font(28);
-  if (clinic.phone) ctx.fillText(clinic.phone.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]), W / 2, H - 96);
+  if (clinic.phone) ctx.fillText(formatPhone(clinic.phone), W / 2, H - 96);
   if (clinic.address) ctx.fillText(clinic.address, W / 2, H - 44);
 
   return canvas;

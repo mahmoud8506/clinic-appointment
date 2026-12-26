@@ -21,8 +21,11 @@ export function hashPassword(password: string): string {
 }
 
 export function formatPhone(phone: string): string {
-  // Show the digits exactly as they were entered: no grouping, no padding.
-  return String(phone).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  // One formatter for every phone number in the app: strip whatever grouping was
+  // typed or stored, keep the digits in order, and render them as one unbroken
+  // run so RTL text cannot reorder them.
+  const digits = String(phone).replace(/\D/g, '');
+  return digits.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 }
 
 export function ageOf(birthYear: number | null): number | null {
@@ -101,6 +104,26 @@ export const visitTypesRepo = {
   },
 };
 
+/** One place for the file-number shape: a letter A-F, a dash, then a number. */
+const FILE_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+/**
+ * The next patient file number, unique among existing files. Files made before
+ * this rule keep their numbers; only new files are generated.
+ */
+async function nextFileNo(): Promise<string> {
+  const rows = await q<{ m: number | null }>(
+    "SELECT MAX(CAST(substr(file_no, instr(file_no, '-') + 1) AS INTEGER)) AS m FROM patients WHERE file_no LIKE '%-%'");
+  let n = Number(rows[0]?.m ?? 0) + 1;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const candidate = `${FILE_LETTERS[(n - 1) % FILE_LETTERS.length]}-${n}`;
+    const clash = await q<{ id: number }>('SELECT id FROM patients WHERE file_no = ?', [candidate]);
+    if (!clash.length) return candidate;
+    n += 1;
+  }
+  return `A-${n}`;
+}
+
 export const patientsRepo = {
   async list(options: { search?: string; filter?: 'all' | 'upcoming' | 'none' } = {}): Promise<PatientRow[]> {
     const search = (options.search ?? '').trim();
@@ -138,8 +161,7 @@ export const patientsRepo = {
     return rows[0];
   },
   async create(input: { name: string; phone: string; birth_year?: number | null; notes?: string }): Promise<number> {
-    const max = await q<{ m: string | null }>('SELECT MAX(CAST(file_no AS INTEGER)) AS m FROM patients');
-    const fileNo = String(Number(max[0]?.m ?? 9900) + 1);
+    const fileNo = await nextFileNo();
     await run('INSERT INTO patients (file_no, name, phone, birth_year, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       [fileNo, input.name, input.phone.replace(/\s/g, ''), input.birth_year ?? null, input.notes ?? '', stamp()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
