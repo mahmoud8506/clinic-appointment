@@ -322,27 +322,40 @@ export const bookingsRepo = {
   },
 };
 
-/** One place to change the reference letter rule. */
-const REF_LETTERS = ['A', 'B', 'C', 'D'];
-
 /**
- * The reference on the patient's card: letter, booking date as month+day with
- * no separators, then the day's booking number. 26 December 2026, ninth booking
- * of that day → A-1226-9. Older OBG-… references stay valid.
+ * The reference on the patient's card: letter, the day of the month, then the
+ * number within that hour. A-26-1, A-26-2, then B-26-1.
+ *
+ * The letter covers two hours of the clinic day: A is the first two hours from
+ * the clinic's own opening time, B the next two, and so on through the alphabet.
+ * With no schedule set it falls back to the wall clock. This is the only place
+ * the rule lives.
  */
-async function nextRef(date: string): Promise<string> {
-  const d = parseISO(date);
-  const stampPart = `${d.getMonth() + 1}${d.getDate()}`;
-  const taken = await q<{ n: number }>("SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND status != 'cancelled'", [date]);
+const HOURS_PER_LETTER = 2;
+
+async function refLetterFor(date: string, time: string): Promise<string> {
+  const hours = await hoursRepo.get(parseISO(date).getDay());
+  const opening = hours && hours.is_open && hours.p1_from ? Number(hours.p1_from.slice(0, 2)) : null;
+  const slotHour = Number(time.slice(0, 2));
+  const firstHour = opening === null ? slotHour : opening;
+  const index = Math.max(0, slotHour - firstHour);
+  return String.fromCharCode(65 + (Math.floor(index / HOURS_PER_LETTER) % 26));
+}
+
+async function nextRef(date: string, time: string): Promise<string> {
+  const dayPart = parseISO(date).getDate();
+  const letter = await refLetterFor(date, time);
+  const hour = time.slice(0, 2);
+  const taken = await q<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND substr(time, 1, 2) = ? AND status != 'cancelled'", [date, hour]);
   let counter = Number(taken[0]?.n ?? 0) + 1;
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    const letter = REF_LETTERS[(counter - 1) % REF_LETTERS.length];
-    const candidate = `${letter}-${stampPart}-${counter}`;
+    const candidate = `${letter}-${dayPart}-${counter}`;
     const exists = await q<{ n: number }>('SELECT COUNT(*) AS n FROM bookings WHERE ref = ?', [candidate]);
     if (!Number(exists[0].n)) return candidate;
     counter += 1;
   }
-  return `A-${stampPart}-${counter}`;
+  return `${letter}-${dayPart}-${counter}`;
 }
 
 async function insertBooking(input: {
@@ -351,7 +364,7 @@ async function insertBooking(input: {
 }): Promise<number> {
   {
     const vt = await visitTypesRepo.get(input.visit_type_id);
-    const ref = await nextRef(input.date);
+    const ref = await nextRef(input.date, input.time);
     const doctor = (await doctorsRepo.list())[0];
     await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
