@@ -234,7 +234,8 @@ a { color: inherit; text-decoration: none; }
   font-size: 10px; font-weight: 800; color: var(--plum);
   background: var(--plum-bg); border-radius: 8px; padding: 0 6px; min-width: 18px;
 }
-.daychip.today { border-color: var(--rose); }
+.daychip.today { border-color: var(--plum); box-shadow: inset 0 0 0 1px var(--plum); }
+.daychip.today .daychip-name { color: var(--plum); }
 .daychip.active { background: var(--rose); border-color: var(--rose); color: #fff; }
 .daychip.active .daychip-name { color: rgba(255, 255, 255, 0.85); }
 .daychip.active .daychip-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
