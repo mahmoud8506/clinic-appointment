@@ -5,6 +5,7 @@ import type { BookingRow, PatientRow, VisitRow } from '../data/types';
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { PatientCardView } from '../ui/patient-card';
 import { ar, clock12, longDate, money, shortDate } from '../lib/format';
 import { downloadFile } from '../lib/image';
 import { formatPhone, ageOf } from '../data/repo';
@@ -136,7 +137,7 @@ export function AddPatientSheet({ open, onClose, onAdded }: { open: boolean; onC
 }
 
 export function PatientFilePage({ id }: { id: number }) {
-  const { canSeeMoney, isDoctor } = useApp();
+  const { canSeeMoney, isDoctor, clinic } = useApp();
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [visits, setVisits] = useState<VisitRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -225,6 +226,18 @@ export function PatientFilePage({ id }: { id: number }) {
               toast('تم تصدير الملف');
             }}>تصدير إكسل</Button>
           </div>
+        </Card>
+
+        <Card>
+          <div className="row-between" style={{ marginBottom: 8 }}>
+            <span className="bold" style={{ color: 'var(--plum)' }}>كارت المريضة</span>
+            <span className="muted tiny">امسحي الكود عند الاستقبال</span>
+          </div>
+          <PatientCardView
+            clinic={clinic}
+            patient={patient}
+            next={upcoming[0] ? { visit_name: upcoming[0].visit_name, date: upcoming[0].date, time: upcoming[0].time } : null}
+          />
         </Card>
 
         {isDoctor ? (
