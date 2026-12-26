@@ -1,0 +1,23 @@
+name: fix17
+on:
+  push:
+    paths:
+      - '.github/workflows/fix17.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICBw2MGsCA3AxNy5weQCdVl1P4zoQfc+vmF3t3SSlpB/SoqtAFwHbFVdiAbVd7QNCXTdxiCG1s7azpUL973dsJ02BvRK6vOCMPTPnnBl7ypalkBrUWnneNYzAVzLppUSTnqSliLTyPYVmUVIeXHeB8kSkjN+N/Epn+3/7YSQpSYPQ85QmUs+XRD5QaeL0Oh244hTKgiQUtIAkJ/wOVzkFSTMqMRSFgmqN52VV0Ag6Pd+jPN0JQtSaJ5BVPNFMcGBcUalPhXhACAHjZaVjePI9j+FhFWWMp8EujtC7bzfayKHHMmBwBH0QEu53Fyz2AP9Qjog+Mh34zkMBFxoyUfHUR66cruaLQiQPBqNvqHrQgdkzZgjXUC2JZpRrX0FCZBrXhLt2LyVrEJldLgXXubVaNxOOV8sFqrBiOmfGSDTkopIRnOwPD/YHXfd/WDudWmOEjg2UWtpE/Db49UpYd9VkTArGWWIwxHACTFljxqTSO2czKZYmXuuARMSK237AGoBmS9qFU3uA00fr2wXCU1DCSSBFdZfbfVKUOVlQbUDCD6SFooJKcppi9UFRDQw1JkWhYEFQW+wZ47ZCCyZHtSPkhUBrrIIXa9ddDULTRVCw31SZFD0vERzZnF99n0zn1+PJ/GI8m40nWLPhoee9aC0s3IUV7KuQAfY/jUFpiRS7lmPzFcZwjZowRY+c4TM8Yce4TE6zEZAVYfXXxFyiO6qDkkhF/5le2dihMX0h6yAMD7fejaSjOs7Hj24RMTU3e62hHMxNYeAYLm2PBM/MkSpYQoN+F4ZhCDH2UVG0WVQh9DkexzS1s6H3zKc9bNuhPr2FNxrZkJh9GytudltXvHH0Ed2+EZ1HS/JoYm/P77eRbTZJdSU5TK2ikSFxlhN5JlIaHHyCPQhslKwQWBsXuPeqrCH8BcMDg37zqrimMyc0+791xTtyjY8KsvlTFTUNdiSrb13TBK/ayqXdccidvC+r0B7Q5AGL3wT8dfQEPG4eh83nwL5X76fji/HZDM6uvl/Ogk4IJ1Pg8HVy9Q0W7rVU8ON8PBmDwYDBjuHk8guoaoFsA3eJByZtu6WJrhS8wwcuIfieFQVN/fdduHEkDOpbCxIJI9CKO9ZNTxnMN/3b44jD8TH0QyziwJzO8J0NjAtBUZal0bR/uP04gk87X3sjGIS2DI0UiCRlNYOfH56c1pv9D091hcyyxrL5ebjjiG+50uq/RfTfrB8W1GjkoxJbNE4IAJwqwbtaAZcRJYg43sK6wbceDTYnmyFqLJv2KryBHbY5zh7Pjmd1E7Nb1LgdTHtou49vzaTznQYOuROguRB2hEa2mQ99O+Nw1KiXMzAxL7BiKPvuFLR5cfzbJzh4a5Lu2+B0wa3dZUGvQeg1v0H8lf+nHyIriQgDFXol3l9ELR4Q5L83yRQy3wgAAA=='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Booking reference: letter covers two clinic hours, day of month only, number restarts inside the block"
+          git push
