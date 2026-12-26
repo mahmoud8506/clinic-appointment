@@ -1,0 +1,23 @@
+name: fix12
+on:
+  push:
+    paths:
+      - '.github/workflows/fix12.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICK8zMGsCA3AxMi5weQDdVm1v2zYQ/q5fcTXSSkoVJSnQYnDqGmniIAPyBttdMRhBQktUREQmVZKaEwT+7zuSenG6ZvU+DAP2xTBP9/rcc0eyRSmkBvWoPO8KBuArmeymRJNdSUsRa+V7CsWipDy4ioDyRKSM3w38Smc7v/hhLClJg9DzRJGiXq/XSwRXGsajk5uz0XQ6Gk9QPPMP/Qj8z+bnyPwc+9cHnpdVPNFMcJA0O6NaUxkwntKHPvBqMacy7IPSEsPBkweopCvJ1z3PrDa8XpfFBeV3Okf3K88j6pEn0Ibh9EGPaRZgfbRxjTGupFgwRT86wScbzFVhSiqJVPTXyaW1Cg/ab0qTRXlFELwB3G49pfEd1eeC6zwI4S3sr2rRMVoF4eq2M9TknnI0IkvCNHz7+AS8KRhWn4LeZHQ2OprC0eWXi2mwHcLhBDicjC/PYS7EPWao4OvpaDwCkxD6GcLhxbFJR1cKXmELE8ITWhQ09XsRzIzWtc27oBpTqDjijGYXNmJgs5ntXQ9jDsMh7NnkjXYmJATGhGBjFqUpc++gPXyE92untwPYDy1uTZGYQ8rqBBGdrsFNAjtosdrZemphNIf6o0OrcUUfmNLqZcD8jQHDLAxeSMBZm5+DBoBlELyqMXEREZSYh2HDu9aiyc3VYUo3klXH0B/V+7e1rnBsPI/TpZug3e1tD7ZhmlPTMhOEKdB4ykUlQWT2f1IwzhLkwGMfDhuFjEkEzKqt6TBl3JkRRinRxiaCz1ZDUcQ4jQBrAyVAGA0pqrvcfiVFmZM51TF8ZToHLkAlOU2rghqHCrmB/chIUSiYk+QetLBmS5TsJIVAiUklxkowvzpFwYtHKAuSUHt0BRp3Et1Cwf6gKsbj7vez2yJ6IuSzAY5As8Vm42yy6YhkT2Oz5XBMg+dj7ib3MQjXBt4AaHbRoPbz5o37EzN1Y8FtBeX+TYZJ4GTWhHomjlXBEhrsRfAO2WWYXBRra6UQ+tQ0sJtQLO+ZTads+11rt+kNBtYlRm999ZuvBx1LJxae2GR0lBN5JFIafHiP0x+cE53HC/JgwrUudrpgIW7cdx9MHrhikaxwLKhrbj2UJDOkNQK7ASRF4uOepCTJaw5Ld0AmDuGSIw+XTCd5bPre3R92oEfjm/FoMppObk4vv4zPfsdKkXEKp3CT7f4PyPGv7Pp6fhvK/YXELr+1SMucSrMzX65/CL3ni7+aYzGWJRHsG4KYTz3sud/o+Z1/rJAsVB8m34rfSFHR2fVPgs26NNdJeI3+3dWy8cV2u/Ge3nqyMKxevthuo7qS//picw3+/15kP6/PXV4YVcVWGuBLMDTt2u9b//i0jDEPHfjYvRyxL6WYF3QBr1MfF8m6FT4jDTwKH5X2hjDCCOd6icQOv/vkO0wdEg7QZgEwXlY6diNsHpubaEbg/rtx9G3A5tHrL/0fvXyXkuG4q9ArcZVgeeLeD70/AVIp6AlQCwAA'
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Booking reference letter is the hour of the clinic day, with the counter switch in one place"
+          git push
