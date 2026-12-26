@@ -192,11 +192,12 @@ export function App() {
     refreshPermissions();
   }, [session?.userId, refreshPermissions]);
 
-  // نسخة يومية تلقائية جوه التطبيق، زي الواتس.
+  // نسخة يومية تلقائية جوه التطبيق، زي الواتس — بعد ما قاعدة البيانات تفتح.
   useEffect(() => {
+    if (!ready || !clinic) return;
     const file = databaseFile();
     if (file) backupsRepo.saveDaily(file).catch(() => undefined);
-  }, []);
+  }, [ready, clinic]);
 
   // حجز فاضل «قيد التنفيذ» أكتر من ساعة → تنبيه للسكرتيرة في الجرس.
   useEffect(() => {
