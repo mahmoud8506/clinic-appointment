@@ -34,7 +34,7 @@ export function DashboardPage() {
   return (
     <div>
       <Header title="إدارة العيادة" actions={<HeaderActions />} />
-      <div className="screen">
+      <div className="screen fab-space">
         <div style={{ padding: '4px 2px 16px' }}>
           <div style={{ fontSize: 26, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
           <div className="muted">{longDate(today)}</div>
@@ -84,6 +84,10 @@ export function DashboardPage() {
             </button>
           ))}
         </div>
+
+        <button className="fab fab-scan solo" onClick={() => navigate('/scan')}>
+          <Icon name="qr" size={18} /> مسح الكود
+        </button>
 
         <SectionTitle action={<button className="btn-plain" onClick={() => navigate('/today')}>عرض الكل</button>}>آخر الحجوزات</SectionTitle>
         <div className="stack">

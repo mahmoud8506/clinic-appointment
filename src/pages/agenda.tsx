@@ -89,7 +89,10 @@ export function TodayPage() {
           ))}
         </div>
 
-        <SectionTitle meta={only ? 'قائمة مفلترة — ارجع لـ«مواعيد اليوم» للكل' : 'اضغط الاسم لفتح الملف'}>
+        <SectionTitle
+          meta={only ? 'قائمة مفلترة — ارجع لـ«مواعيد اليوم» للكل' : 'اضغط الاسم لفتح الملف'}
+          action={<button className="icon-btn plain" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}><Icon name="clipboard" size={18} /></button>}
+        >
           {only === 'arrived' ? 'اللي وصلوا العيادة' : only === 'waiting' ? 'اللي في الانتظار' : date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
         </SectionTitle>
         <div className="stack">
@@ -140,6 +143,9 @@ export function TodayPage() {
 
       </div>
 
+      <button className="fab fab-scan" onClick={() => navigate('/scan')}>
+        <Icon name="qr" size={18} /> مسح الكود
+      </button>
       <button className="fab" onClick={() => navigate('/booking')}>
         <Icon name="plus" size={18} /> حجز موعد
       </button>
