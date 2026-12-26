@@ -1,0 +1,23 @@
+name: fix11
+on:
+  push:
+    paths:
+      - '.github/workflows/fix11.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICEAzMGsCA3AxMS5weQC9Vd1u2zYUvudTnBoZKPlHsQ0sWO2khpO4W4EmDhwPuwiChJbomLBMqiRdNzAM9GoPsIfYg/VJdkhKTlK02y6G6UKQDs/5zv9HsSqUtmAeDSFXcALU6PQwY5Ydal6oxBpKDIpVwWV01QQuU5UJ+XBC13be+onGieYsi2JCVJ7dzXKVLlG7VqsBPqmSxsJHixK2YQI/hRF2+lhwM3HgD9xGQhZrm/iDO4sndyKL+8RZ59yC5nMXEw2SudIQOTGzlq8Kh9vu73+OodN9+mucQCeGrberIkmZzATmxtHwfnz6c+tge8HsIpnnSumo0263oQFeolFTraIY6vAaxfHuvv8CiX8Sxpp9Xh+OtyB7INerGdewexPR69H70dkUzsa/Xk6jegzDa5DwdjK+gJlSSyyggd9+GU1GZYYD2oSbfXi3ceVNzCF6delho+Dzpn2byBgzKy33Rn2YYSuWfdh52x32gBDJN/9tU4J1cB3MJf9kJ3xe2rhI4r73veB5gdXwjg/rdRhLDkXOUg5WQbpg8gG/FtyBcY1zxV3HLVrodc4TqB+S4Gwyenv3fjSdjibXCHZDh1greupeZ+51Tm/7hKADgs2avsBT0jsomBVcWmqwWDrrlW6aVSfATwQzsFLSLhoZe4SNsAsHJxUYXjDNrNKm6cACIuogWmUf2p5A9wjOecr9DHTb3aMmSIGIlZ4DVHO0Z9YBwJff/4Bhq9PtHrVeJzDOMzRzQ/nl859PORgwFnU/slxkCXFFYeZRpjBfy9QKTLAqv0uih8oaPcU9uNJqJQw/DoI3fhFCOTMsIqZk+LvrcRTatT9DX6viimk3HPcH28wNw4WrCm5CAzq7UnSOVlG5E8HQsiWW5rvrUPvX61Bu5wCGl+cuHLs28AoZAMc85XnOM1rDTXlaEscGqVpL6yet3BQfDS7KIJEwGEDbB++0/4lAfmx/m0BCkuV4njyfyJuo8t5y6j88P0tyLh/s4vb55rygoINtgNwhEe1L735KzIp1/k/O+T7jaG7XWj4jnDK2kL4rl5M49ik174d/k9eOEM8S2NeFckWlXw22kIZrexoiD+zSgy0lGKBJPFC0v3JiNyMdQJzqKMAGec8HijdcggnZiJYuC61mOV9RvLtcVQ3eZJ6enmBxgSv+bGJ3v1ILME0oea4BlQA1q+uSbui37syNFrhBJiYFbidGpJYYxV9i401xigcAAA=='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Booking reference reads letter, date as month+day, then the day's booking number"
+          git push
