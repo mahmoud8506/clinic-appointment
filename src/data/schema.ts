@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -122,5 +122,49 @@ export const MIGRATIONS: Record<number, string[]> = {
     `CREATE INDEX idx_bookings_patient ON bookings(patient_id)`,
     `CREATE INDEX idx_visits_patient ON visits(patient_id)`,
     `CREATE INDEX idx_visits_date ON visits(date)`,
+  ],
+  /**
+   * 2 — extra line items (بنود) on a visit, and the page permissions table.
+   * The booking keeps the base price of its visit type in bookings.price; the
+   * بنود live beside it so the invoice can show why the total changed.
+   */
+  2: [
+    `CREATE TABLE booking_items (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+       service_id INTEGER,                   -- NULL = بند كتبه الدكتور بنفسه
+       label TEXT NOT NULL,
+       amount INTEGER NOT NULL,
+       created_at TEXT NOT NULL
+     )`,
+    `CREATE TABLE visit_type_services (
+       visit_type_id INTEGER NOT NULL REFERENCES visit_types(id) ON DELETE CASCADE,
+       service_id INTEGER NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+       PRIMARY KEY (visit_type_id, service_id)
+     )`,
+    `CREATE INDEX idx_booking_items ON booking_items(booking_id)`,
+    `CREATE TABLE visit_items (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       visit_id INTEGER NOT NULL REFERENCES visits(id) ON DELETE CASCADE,
+       label TEXT NOT NULL,
+       amount INTEGER NOT NULL
+     )`,
+    `CREATE INDEX idx_visit_items ON visit_items(visit_id)`,
+    `CREATE TABLE services (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       price INTEGER,                        -- NULL = بدون سعر
+       sort INTEGER NOT NULL DEFAULT 0,
+       is_active INTEGER NOT NULL DEFAULT 1
+     )`,
+    `CREATE TABLE page_permissions (
+       role TEXT NOT NULL,                  -- doctor | secretary
+       page TEXT NOT NULL,                  -- dashboard | today | prices …
+       can_view INTEGER NOT NULL DEFAULT 1,
+       can_hide INTEGER NOT NULL DEFAULT 0,
+       can_add INTEGER NOT NULL DEFAULT 0,
+       can_edit INTEGER NOT NULL DEFAULT 0,
+       PRIMARY KEY (role, page)
+     )`,
   ],
 };

@@ -2,17 +2,20 @@ import { useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { revenueRepo } from '../data/repo';
 import { Button, Card, Chip, Field, Header, SectionTitle, Tabs, useToast } from '../ui/components';
+import { InvoiceSheet } from '../ui/invoice';
+import type { VisitRow } from '../data/types';
 import { Icon } from '../ui/icons';
 import { MONTHS, ar, isoOf, longDate, money, parseISO, todayISO } from '../lib/format';
 import { downloadFile } from '../lib/image';
 
-type Summary = { total: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }> };
+type Summary = { total: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }>; visits: VisitRow[] };
 
 export function RevenuePage() {
   const { canSeeMoney } = useApp();
   const today = todayISO();
   const [tab, setTab] = useState<'day' | 'month' | 'custom'>('month');
-  const [summary, setSummary] = useState<Summary>({ total: 0, count: 0, average: 0, byType: [] });
+  const [summary, setSummary] = useState<Summary>({ total: 0, count: 0, average: 0, byType: [], visits: [] });
+  const [invoice, setInvoice] = useState<VisitRow | null>(null);
   const [previous, setPrevious] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
   const [from, setFrom] = useState(isoOf(new Date(parseISO(today).getFullYear(), parseISO(today).getMonth(), 1)));
   const [to, setTo] = useState(today);
@@ -141,10 +144,28 @@ export function RevenuePage() {
           </>
         ) : null}
 
+        <SectionTitle meta="اضغط الزيارة لفتح الفاتورة">زيارات الفترة</SectionTitle>
+        <div className="stack">
+          {summary.visits.slice(0, 25).map((visit) => (
+            <Card key={visit.id} className="tight" onClick={() => setInvoice(visit)}>
+              <div className="row-between">
+                <div>
+                  <div className="bold">{visit.visit_name}</div>
+                  <div className="muted small">{longDate(visit.date)}</div>
+                </div>
+                <span className="bold" style={{ color: 'var(--rose)' }}>{money(visit.price)}</span>
+              </div>
+            </Card>
+          ))}
+          {summary.visits.length === 0 ? <Card className="center muted">لا توجد زيارات في هذه الفترة</Card> : null}
+        </div>
+
         <div className="muted tiny center" style={{ marginTop: 16 }}>
           {tab === 'day' ? longDate(today) : `${longDate(from)} — ${longDate(to)}`}
         </div>
       </div>
+
+      <InvoiceSheet open={Boolean(invoice)} visit={invoice} onClose={() => setInvoice(null)} />
     </div>
   );
 }

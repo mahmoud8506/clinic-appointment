@@ -30,7 +30,7 @@ export async function seedDefaults(db: SqlDriver): Promise<void> {
  * invented — the public repo carries no real patient data.
  */
 export async function seedDemoData(db: SqlDriver): Promise<void> {
-  for (const table of ['payments', 'visits', 'bookings', 'users', 'patients', 'visit_types', 'doctors', 'notifications', 'audit_log', 'work_hours', 'clinic']) {
+  for (const table of ['payments', 'visit_items', 'booking_items', 'visits', 'bookings', 'users', 'patients', 'visit_types', 'visit_type_services', 'services', 'doctors', 'notifications', 'audit_log', 'page_permissions', 'work_hours', 'clinic']) {
     await db.run(`DELETE FROM ${table}`);
   }
   await db.run('DELETE FROM sqlite_sequence');

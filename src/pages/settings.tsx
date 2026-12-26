@@ -36,7 +36,8 @@ export function SettingsPage() {
         <Card className="tight" style={{ padding: '4px 12px' }}>
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
-          <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة والصلاحيات" onClick={() => navigate('/team')} />
+          <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة" onClick={() => navigate('/team')} />
+          <RowLink icon="lock" title="الصلاحيات" subtitle="عرض وإخفاء وإضافة وتعديل لكل صفحة" onClick={() => navigate('/permissions')} />
         </Card>
       </div>
     </div>

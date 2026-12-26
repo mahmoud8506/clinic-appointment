@@ -1,9 +1,10 @@
 import { getDriver } from './db';
 import type { SqlValue } from './driver';
 import {
-  type Booking, type BookingRow, type BookingStatus, type Clinic, type Doctor,
-  type Patient, type PatientRow, type User, type VisitRow, type VisitType, type WorkHours,
+  type Booking, type BookingRow, type BookingStatus, type Clinic, type Doctor, type LineItem,
+  type Patient, type PatientRow, type Service, type User, type VisitRow, type VisitType, type WorkHours,
 } from './types';
+import { DEFAULT_PERMS, type PageId, type Perm, type PermRole } from '../lib/permissions';
 import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
 
 async function q<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
@@ -100,7 +101,63 @@ export const visitTypesRepo = {
       [patch.name ?? null, patch.minutes ?? null, patch.price === undefined ? null : patch.price, id]);
   },
   async remove(id: number): Promise<void> {
+    // Soft delete: bookings and visits keep pointing at the row, so the old
+    // name stays on them while the type disappears from the booking list.
     await run('UPDATE visit_types SET is_active = 0 WHERE id = ?', [id]);
+  },
+  /** The price of the type plus every service attached to it — one price per service, set on الخدمات. */
+  async totalPrice(id: number): Promise<number | null> {
+    const type = await visitTypesRepo.get(id);
+    if (!type) return null;
+    const services = await servicesRepo.forType(id);
+    if (type.price === null && !services.length) return null;
+    return Number(type.price ?? 0) + services.reduce((sum, service) => sum + Number(service.price ?? 0), 0);
+  },
+  async usageCount(id: number): Promise<number> {
+    const rows = await q<{ n: number }>('SELECT COUNT(*) AS n FROM bookings WHERE visit_type_id = ?', [id]);
+    return Number(rows[0]?.n ?? 0);
+  },
+};
+
+/** Services the clinic offers, each with its own price. Same shape as visit types. */
+export const servicesRepo = {
+  async list(): Promise<Service[]> {
+    return q<Service>('SELECT * FROM services WHERE is_active = 1 ORDER BY sort, id');
+  },
+  async create(input: { name: string; price: number | null }): Promise<number> {
+    const max = await q<{ m: number | null }>('SELECT MAX(sort) AS m FROM services');
+    await run('INSERT INTO services (name, price, sort) VALUES (?, ?, ?)',
+      [input.name, input.price, Number(max[0]?.m ?? 0) + 1]);
+    const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
+    return Number(rows[0].id);
+  },
+  async update(id: number, patch: Partial<Service>): Promise<void> {
+    await run('UPDATE services SET name = COALESCE(?, name), price = ? WHERE id = ?',
+      [patch.name ?? null, patch.price === undefined ? null : patch.price, id]);
+  },
+  async remove(id: number): Promise<void> {
+    await run('UPDATE services SET is_active = 0 WHERE id = ?', [id]);
+  },
+  /** The services attached to a visit type. Their prices live here, not on the type. */
+  async forType(visitTypeId: number): Promise<Service[]> {
+    return q<Service>(`SELECT s.* FROM services s
+      JOIN visit_type_services l ON l.service_id = s.id
+      WHERE l.visit_type_id = ? AND s.is_active = 1 ORDER BY s.sort, s.id`, [visitTypeId]);
+  },
+  async links(): Promise<Record<number, number[]>> {
+    const rows = await q<{ visit_type_id: number; service_id: number }>('SELECT * FROM visit_type_services');
+    const out: Record<number, number[]> = {};
+    for (const row of rows) {
+      const key = Number(row.visit_type_id);
+      out[key] = [...(out[key] ?? []), Number(row.service_id)];
+    }
+    return out;
+  },
+  async setForType(visitTypeId: number, serviceIds: number[]): Promise<void> {
+    await run('DELETE FROM visit_type_services WHERE visit_type_id = ?', [visitTypeId]);
+    for (const id of serviceIds) {
+      await run('INSERT OR IGNORE INTO visit_type_services (visit_type_id, service_id) VALUES (?, ?)', [visitTypeId, id]);
+    }
   },
 };
 
@@ -287,6 +344,24 @@ export const bookingsRepo = {
   }): Promise<number> {
     return insertBooking(input);
   },
+  /**
+   * Change the visit type of an existing booking. The price follows the type's
+   * price from settings, and the reference, the date, the time and the identity
+   * of the booking stay exactly as they were. The change is written to the log
+   * so it shows in the patient's file and in سجل التغييرات.
+   */
+  async changeVisitType(id: number, visitTypeId: number, actor = 'staff'): Promise<BookingRow> {
+    const booking = await bookingsRepo.get(id);
+    if (!booking) throw new Error('الحجز غير موجود');
+    if (booking.status === 'done') throw new Error('الزيارة تمت — مش ممكن تغيير نوعها بعد كده');
+    const vt = await visitTypesRepo.get(visitTypeId);
+    if (!vt) throw new Error('نوع الزيارة غير موجود');
+    if (Number(booking.visit_type_id) === Number(visitTypeId)) return booking;
+    await run('UPDATE bookings SET visit_type_id = ?, price = ? WHERE id = ?', [visitTypeId, vt.price, id]);
+    await itemsRepo.syncServices(id, visitTypeId);
+    await auditRepo.add(actor, 'تغيير نوع الزيارة', 'booking', String(id), `${booking.visit_name} ← ${vt.name} · ${booking.patient_name}`);
+    return (await bookingsRepo.get(id)) as BookingRow;
+  },
   async setStatus(id: number, status: BookingStatus): Promise<void> {
     await run('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
   },
@@ -308,14 +383,20 @@ export const bookingsRepo = {
     const booking = await bookingsRepo.get(id);
     if (!booking) return;
     await run("UPDATE bookings SET status = 'done' WHERE id = ?", [id]);
+    const items = await itemsRepo.forBooking(id);
+    const total = totalOf(booking.price, items);
     const visit = await q<{ id: number }>(
       'INSERT INTO visits (patient_id, booking_id, visit_type_id, date, price, status) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
-      [booking.patient_id, booking.id, booking.visit_type_id, booking.date, booking.price, 'done']);
-    if (booking.price) {
-      await run('INSERT INTO payments (visit_id, amount, method, date) VALUES (?, ?, ?, ?)',
-        [visit[0]?.id ?? null, booking.price, 'cash', booking.date]);
+      [booking.patient_id, booking.id, booking.visit_type_id, booking.date, total, 'done']);
+    const visitId = Number(visit[0]?.id ?? 0);
+    for (const item of items) {
+      await run('INSERT INTO visit_items (visit_id, label, amount) VALUES (?, ?, ?)', [visitId, item.label, item.amount]);
     }
-    await auditRepo.add('system', 'إنهاء زيارة', 'booking', String(id), booking.patient_name);
+    if (total) {
+      await run('INSERT INTO payments (visit_id, amount, method, date) VALUES (?, ?, ?, ?)',
+        [visitId, total, 'cash', booking.date]);
+    }
+    await auditRepo.add('system', 'إنهاء زيارة', 'booking', String(id), `${booking.patient_name} · ${total}`);
   },
   async markNoShow(id: number): Promise<void> {
     await run("UPDATE bookings SET status = 'no_show' WHERE id = ?", [id]);
@@ -393,7 +474,9 @@ async function insertBooking(input: {
       [ref, input.patient_id, input.visit_type_id, doctor?.id ?? null, input.date, input.time,
         input.status ?? 'booked', input.notes ?? '', vt?.price ?? null, input.source ?? 'staff', stamp()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
-    return Number(rows[0].id);
+    const bookingId = Number(rows[0].id);
+    await itemsRepo.syncServices(bookingId, input.visit_type_id);
+    return bookingId;
   }
 }
 
@@ -439,10 +522,102 @@ export const revenueRepo = {
   },
 };
 
+/** Base price plus every بند on the visit — the same sum the invoice shows. */
+export function totalOf(price: number | null | undefined, items: LineItem[]): number {
+  return Number(price ?? 0) + items.reduce((sum, item) => sum + Number(item.amount), 0);
+}
+
+export const itemsRepo = {
+  async forBooking(bookingId: number): Promise<LineItem[]> {
+    return q<LineItem>('SELECT id, label, amount, service_id FROM booking_items WHERE booking_id = ? ORDER BY id', [bookingId]);
+  },
+  /**
+   * The بنود that come from the services attached to the booking's visit type.
+   * Manual lines (service_id empty) are left alone. The amount is read from the
+   * services list, so a service price is typed in exactly one place.
+   */
+  async syncServices(bookingId: number, visitTypeId: number): Promise<void> {
+    await run('DELETE FROM booking_items WHERE booking_id = ? AND service_id IS NOT NULL', [bookingId]);
+    const services = await servicesRepo.forType(visitTypeId);
+    for (const service of services) {
+      if (service.price === null) continue;
+      await run('INSERT INTO booking_items (booking_id, service_id, label, amount, created_at) VALUES (?, ?, ?, ?, ?)',
+        [bookingId, service.id, service.name, Number(service.price), stamp()]);
+    }
+  },
+  async forVisit(visitId: number): Promise<LineItem[]> {
+    return q<LineItem>('SELECT id, label, amount FROM visit_items WHERE visit_id = ? ORDER BY id', [visitId]);
+  },
+  async totalsForBookings(ids: number[]): Promise<Record<number, number>> {
+    if (!ids.length) return {};
+    const marks = ids.map(() => '?').join(',');
+    const rows = await q<{ booking_id: number; total: number | null }>(
+      `SELECT booking_id, SUM(amount) AS total FROM booking_items WHERE booking_id IN (${marks}) GROUP BY booking_id`, ids);
+    const out: Record<number, number> = {};
+    for (const row of rows) out[Number(row.booking_id)] = Number(row.total ?? 0);
+    return out;
+  },
+  async addToBooking(bookingId: number, label: string, amount: number): Promise<void> {
+    const name = label.trim();
+    if (!name) throw new Error('اكتب اسم البند');
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('اكتب مبلغاً أكبر من صفر');
+    await run('INSERT INTO booking_items (booking_id, label, amount, created_at) VALUES (?, ?, ?, ?)',
+      [bookingId, name, Math.round(amount), stamp()]);
+  },
+  /** A per-visit override: only this booking changes, the services page keeps its price. */
+  async updateAmount(itemId: number, amount: number): Promise<void> {
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('اكتب مبلغاً أكبر من صفر');
+    await run('UPDATE booking_items SET amount = ? WHERE id = ?', [Math.round(amount), itemId]);
+  },
+  async removeFromBooking(itemId: number): Promise<void> {
+    await run('DELETE FROM booking_items WHERE id = ?', [itemId]);
+  },
+};
+
+/**
+ * Page permissions. Rows exist only for what the doctor changed; anything not
+ * stored falls back to the defaults in lib/permissions.ts.
+ */
+export const permissionsRepo = {
+  async forRole(role: PermRole): Promise<Record<PageId, Perm>> {
+    const rows = await q<{ page: string; can_view: number; can_hide: number; can_add: number; can_edit: number }>(
+      'SELECT page, can_view, can_hide, can_add, can_edit FROM page_permissions WHERE role = ?', [role]);
+    const out = { ...DEFAULT_PERMS[role] };
+    for (const row of rows) {
+      const id = row.page as PageId;
+      if (!out[id]) continue;
+      out[id] = {
+        view: Number(row.can_view), hide: Number(row.can_hide),
+        add: Number(row.can_add), edit: Number(row.can_edit),
+      };
+    }
+    return out;
+  },
+  async set(role: PermRole, page: PageId, patch: Partial<Perm>): Promise<void> {
+    const current = (await permissionsRepo.forRole(role))[page];
+    const next = { ...current, ...patch };
+    await run(`INSERT INTO page_permissions (role, page, can_view, can_hide, can_add, can_edit)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(role, page) DO UPDATE SET
+                 can_view = excluded.can_view, can_hide = excluded.can_hide,
+                 can_add = excluded.can_add, can_edit = excluded.can_edit`,
+      [role, page, next.view, next.hide, next.add, next.edit]);
+  },
+  async reset(role: PermRole): Promise<void> {
+    await run('DELETE FROM page_permissions WHERE role = ?', [role]);
+  },
+};
+
 export const auditRepo = {
   async add(actor: string, action: string, entity: string, entityId: string, detail = ''): Promise<void> {
     await run('INSERT INTO audit_log (at, actor, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?, ?)',
       [stamp(), actor, action, entity, entityId, detail]);
+  },
+  /** The last few changes on one record, newest first. */
+  async forEntity(entity: string, entityId: string, limit = 3) {
+    return q<{ id: number; at: string; actor: string; action: string; detail: string }>(
+      'SELECT id, at, actor, action, detail FROM audit_log WHERE entity = ? AND entity_id = ? ORDER BY id DESC LIMIT ?',
+      [entity, entityId, limit]);
   },
   async list(limit = 40) {
     return q<{ id: number; at: string; actor: string; action: string; entity: string; entity_id: string; detail: string }>(

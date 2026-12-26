@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { patientsRepo, usersRepo, visitsRepo, bookingsRepo, whatsapp } from '../data/repo';
+import { patientsRepo, usersRepo, visitsRepo, bookingsRepo, whatsapp, itemsRepo, auditRepo, totalOf } from '../data/repo';
 import type { BookingRow, PatientRow, VisitRow } from '../data/types';
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { PatientCardView } from '../ui/patient-card';
+import { BookingEditorSheet } from '../ui/booking-editor';
+import { InvoiceSheet } from '../ui/invoice';
 import { ar, clock12, longDate, money, shortDate } from '../lib/format';
 import { downloadFile } from '../lib/image';
 import { formatPhone, ageOf } from '../data/repo';
@@ -137,7 +139,7 @@ export function AddPatientSheet({ open, onClose, onAdded }: { open: boolean; onC
 }
 
 export function PatientFilePage({ id }: { id: number }) {
-  const { canSeeMoney, isDoctor, clinic } = useApp();
+  const { canSeeMoney, canEditPrices, isDoctor, clinic } = useApp();
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [visits, setVisits] = useState<VisitRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -145,12 +147,25 @@ export function PatientFilePage({ id }: { id: number }) {
   const [showPassword, setShowPassword] = useState(false);
   const [menu, setMenu] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [editingBooking, setEditingBooking] = useState<number | null>(null);
+  const [invoice, setInvoice] = useState<VisitRow | null>(null);
+  const [extras, setExtras] = useState<Record<number, number>>({});
+  const [changes, setChanges] = useState<Record<number, string>>({});
   const toast = useToast();
 
   const load = useCallback(async () => {
     setPatient((await patientsRepo.get(id)) ?? null);
     setVisits(await visitsRepo.forPatient(id));
-    setBookings(await bookingsRepo.forPatient(id));
+    const rows = await bookingsRepo.forPatient(id);
+    setBookings(rows);
+    const open = rows.filter((row) => ['booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
+    setExtras(await itemsRepo.totalsForBookings(open.map((row) => row.id)));
+    const log: Record<number, string> = {};
+    for (const row of open) {
+      const last = await auditRepo.forEntity('booking', String(row.id), 1);
+      if (last[0]) log[row.id] = `${last[0].action}: ${last[0].detail.split(' · ')[0]}`;
+    }
+    setChanges(log);
     const user = await usersRepo.forPatient(id);
     setAccount(user ? { username: user.username, password: user.password } : null);
   }, [id]);
@@ -272,7 +287,7 @@ export function PatientFilePage({ id }: { id: number }) {
         <SectionTitle meta={`${ar(visits.length)} زيارات`}>كل زيارات المريضة</SectionTitle>
         <div className="stack">
           {visits.map((visit) => (
-            <Card key={visit.id} className="tight">
+            <Card key={visit.id} className="tight" onClick={() => setInvoice(visit)}>
               <div className="row-between">
                 <div>
                   <div className="bold">{visit.visit_name}</div>
@@ -293,13 +308,27 @@ export function PatientFilePage({ id }: { id: number }) {
             <SectionTitle>مواعيد قادمة</SectionTitle>
             <div className="stack">
               {upcoming.map((booking) => (
-                <Card key={booking.id} className="tight" onClick={() => navigate(`/pass/${booking.id}`)}>
+                <Card key={booking.id} className="tight">
                   <div className="row-between">
-                    <div>
+                    <button className="grow" style={{ textAlign: 'start' }} onClick={() => navigate(`/pass/${booking.id}`)}>
                       <div className="bold">{booking.visit_name}</div>
                       <div className="muted small">{longDate(booking.date)} · {clock12(booking.time)}</div>
+                      {canSeeMoney ? (
+                        <div className="muted small">
+                          الإجمالي {money(totalOf(booking.price, [{ id: 0, label: '', amount: extras[booking.id] ?? 0 }]))}
+                          {(extras[booking.id] ?? 0) > 0 ? ` · منها بند ${money(extras[booking.id])}` : ''}
+                        </div>
+                      ) : null}
+                      {changes[booking.id] ? <div className="muted tiny">{changes[booking.id]}</div> : null}
+                    </button>
+                    <div className="row" style={{ gap: 6, flex: '0 0 auto' }}>
+                      {canEditPrices && booking.status !== 'done' ? (
+                        <button className="icon-btn plain" onClick={() => setEditingBooking(booking.id)} aria-label="تعديل الزيارة">
+                          <Icon name="edit" size={16} />
+                        </button>
+                      ) : null}
+                      <StatusChip status={booking.status} />
                     </div>
-                    <StatusChip status={booking.status} />
                   </div>
                 </Card>
               ))}
@@ -322,6 +351,13 @@ export function PatientFilePage({ id }: { id: number }) {
       </Sheet>
 
       <EditPatientSheet open={editOpen} patient={patient} onClose={() => setEditOpen(false)} onSaved={async () => { setEditOpen(false); await load(); }} />
+      <BookingEditorSheet
+        open={editingBooking !== null}
+        bookingId={editingBooking}
+        onClose={() => setEditingBooking(null)}
+        onChanged={load}
+      />
+      <InvoiceSheet open={Boolean(invoice)} visit={invoice} patientName={patient.name} onClose={() => setInvoice(null)} />
     </div>
   );
 }

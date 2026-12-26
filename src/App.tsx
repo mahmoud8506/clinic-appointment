@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { openDatabase } from './data/db';
-import { clinicRepo, notificationsRepo } from './data/repo';
+import { clinicRepo, notificationsRepo, permissionsRepo } from './data/repo';
 import { clearSession, currentSession, type Session } from './auth';
 import { navigate, segments, useRoute } from './router';
 import { Sheet, ToastProvider, useToast } from './ui/components';
 import { Icon } from './ui/icons';
 import type { Clinic } from './data/types';
 import { ar } from './lib/format';
+import { DEFAULT_PERMS, allows, pageOfRoute, type PageId, type Perm, type PermAction, type PermRole } from './lib/permissions';
 import { LoginPage } from './pages/login';
 import { SetupPage } from './pages/setup';
 import { DashboardPage } from './pages/dashboard';
@@ -17,27 +18,32 @@ import { DoctorsPage, TeamPage } from './pages/team';
 import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage } from './pages/settings';
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
+import { PermissionsPage } from './pages/permissions';
 
 export interface AppState {
   session: Session;
   clinic: Clinic;
   canSeeMoney: boolean;
+  canEditPrices: boolean;
   isDoctor: boolean;
+  can: (page: PageId, action?: PermAction) => boolean;
   refreshClinic: () => Promise<void>;
+  refreshPermissions: () => Promise<void>;
   signOut: () => void;
   openBell: () => void;
 }
 
 const AppContext = createContext<AppState | null>(null);
 
-export function useAppOptional(): AppState | null {
-  return useContext(AppContext);
-}
-
 export function useApp(): AppState {
   const value = useContext(AppContext);
   if (!value) throw new Error('AppContext missing');
   return value;
+}
+
+/** For the screens a guest can open before signing in (booking and the pass). */
+export function useAppOptional(): AppState | null {
+  return useContext(AppContext);
 }
 
 /** Bell + logout, the two icons every clinic screen carries. */
@@ -72,26 +78,31 @@ function BellButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function homeFor(role: Session['role']): string {
+/** The first page this role is still allowed to open. */
+function homeFor(role: Session['role'], perms: Record<PageId, Perm>): string {
   if (role === 'patient') return '/portal';
-  if (role === 'secretary') return '/today';
-  return '/dashboard';
+  const order: Array<[PageId, string]> = role === 'secretary'
+    ? [['today', '/today'], ['queue', '/queue'], ['patients', '/patients'], ['booking', '/booking']]
+    : [['dashboard', '/dashboard'], ['today', '/today'], ['queue', '/queue'], ['patients', '/patients'], ['revenue', '/revenue'], ['settings', '/settings']];
+  for (const [page, path] of order) if (allows(perms, page, 'view')) return path;
+  return '/login';
 }
 
-function allowed(role: Session['role'], route: string): boolean {
+function allowed(role: Session['role'], route: string, perms: Record<PageId, Perm>): boolean {
   const [head] = segments(route);
   if (role === 'patient') return ['portal', 'pass', 'booking'].includes(head ?? '');
-  if (role === 'secretary') {
-    return ['today', 'queue', 'patients', 'patient', 'booking', 'pass'].includes(head ?? '');
-  }
-  return true;
+  return allows(perms, pageOfRoute(head ?? 'dashboard'), 'view');
 }
 
+/**
+ * A woman without an account can book from the portal and keep her pass, then
+ * pick up her login from the clinic on WhatsApp.
+ */
 function guestRoute(route: string): ReactNode | null {
   const parts = segments(route);
-  const head = parts[0] ?? "";
-  if (head === "guest") return <BookingPage guest />;
-  if (head === "pass") return <PassPage id={Number(parts[1] ?? 0)} guest />;
+  const head = parts[0] ?? '';
+  if (head === 'guest') return <BookingPage guest />;
+  if (head === 'pass') return <PassPage id={Number(parts[1] ?? 0)} guest />;
   return null;
 }
 
@@ -117,6 +128,7 @@ function renderRoute(route: string): ReactNode {
     case 'settings-log': return <LogPage />;
     case 'revenue': return <RevenuePage />;
     case 'portal': return <PortalPage />;
+    case 'permissions': return <PermissionsPage />;
     default: return <DashboardPage />;
   }
 }
@@ -151,11 +163,17 @@ export function App() {
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [session, setSession] = useState<Session | null>(currentSession());
   const [bellOpen, setBellOpen] = useState(false);
+  const [perms, setPerms] = useState<Record<PageId, Perm> | null>(null);
   const route = useRoute();
 
   const refreshClinic = useCallback(async () => {
     setClinic(await clinicRepo.get());
   }, []);
+
+  const permRole: PermRole = session?.role === 'secretary' ? 'secretary' : 'doctor';
+  const refreshPermissions = useCallback(async () => {
+    setPerms(await permissionsRepo.forRole(permRole));
+  }, [permRole]);
 
   useEffect(() => {
     (async () => {
@@ -166,18 +184,30 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
-    if (!allowed(session.role, route)) navigate(homeFor(session.role));
-  }, [session, route]);
+    if (!session) { setPerms(null); return; }
+    refreshPermissions();
+  }, [session?.userId, refreshPermissions]);
+
+  const effectivePerms: Record<PageId, Perm> | null = session ? (perms ?? DEFAULT_PERMS[permRole]) : null;
+
+  useEffect(() => {
+    if (!session || !effectivePerms) return;
+    if (!allowed(session.role, route, effectivePerms)) navigate(homeFor(session.role, effectivePerms));
+  }, [session, route, effectivePerms]);
 
   const value = useMemo<AppState | null>(() => {
     if (!session || !clinic) return null;
+    const live = perms ?? DEFAULT_PERMS[permRole];
+    const can = (page: PageId, action: PermAction = 'view') => allows(live, page, action);
     return {
       session,
       clinic,
-      canSeeMoney: session.role !== 'secretary',
+      canSeeMoney: can('prices', 'view'),
+      canEditPrices: can('prices', 'edit'),
       isDoctor: session.role === 'doctor',
+      can,
       refreshClinic,
+      refreshPermissions,
       signOut: () => {
         clearSession();
         setSession(null);
@@ -185,7 +215,7 @@ export function App() {
       },
       openBell: () => setBellOpen(true),
     };
-  }, [session, clinic, refreshClinic]);
+  }, [session, clinic, perms, permRole, refreshClinic, refreshPermissions]);
 
   if (!ready || !clinic) {
     return (

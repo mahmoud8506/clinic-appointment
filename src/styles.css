@@ -331,3 +331,13 @@ a { color: inherit; text-decoration: none; }
   border-radius: 16px; padding: 12px 14px; font-size: 13px; font-weight: 600;
   display: flex; gap: 8px; align-items: flex-start;
 }
+
+/* الصلاحيات: أربع مفاتيح لكل صفحة */
+.perm-row { display: grid; grid-template-columns: 1fr 44px 44px 44px 44px; align-items: center; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.perm-row:last-child { border-bottom: 0; }
+.perm-row.off .perm-name { opacity: 0.55; }
+.perm-head { border-bottom: 1.5px solid var(--line); padding-bottom: 6px; }
+.perm-head .perm-col { color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; }
+.perm-name { min-width: 0; }
+.perm-col { display: grid; place-items: center; }
+.perm-toggle { display: inline-block; transform: scale(0.68); transform-origin: center; }

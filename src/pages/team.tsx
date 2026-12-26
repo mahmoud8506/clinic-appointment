@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { doctorsRepo, usersRepo, visitTypesRepo } from '../data/repo';
-import type { Doctor, User, VisitType } from '../data/types';
+import { doctorsRepo, servicesRepo, usersRepo, visitTypesRepo } from '../data/repo';
+import type { Doctor, Service, User, VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
@@ -17,18 +17,35 @@ function lastSeen(iso: string): string {
   return `${day} ${clock12(hm)}`;
 }
 
+/** السعر النهائي للنوع: سعره + أسعار الخدمات المربوطة بيه من صفحة الخدمات. */
+function typeTotal(type: VisitType, services: Service[], linked: number[]): number | null {
+  if (type.price === null && !linked.length) return null;
+  const extra = linked.reduce((sum, id) => {
+    const service = services.find((item) => item.id === id);
+    return sum + Number(service?.price ?? 0);
+  }, 0);
+  return Number(type.price ?? 0) + extra;
+}
+
 export function DoctorsPage() {
-  const { clinic } = useApp();
+  const { clinic, can } = useApp();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [types, setTypes] = useState<VisitType[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [links, setLinks] = useState<Record<number, number[]>>({});
   const [editType, setEditType] = useState<VisitType | null>(null);
   const [addType, setAddType] = useState(false);
+  const [editService, setEditService] = useState<Service | null>(null);
+  const [addService, setAddService] = useState(false);
   const [addDoctor, setAddDoctor] = useState(false);
   const toast = useToast();
+  const canEdit = can('doctors', 'edit');
 
   const load = useCallback(async () => {
     setDoctors(await doctorsRepo.list());
     setTypes(await visitTypesRepo.list());
+    setServices(await servicesRepo.list());
+    setLinks(await servicesRepo.links());
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -36,7 +53,7 @@ export function DoctorsPage() {
     <div>
       <Header title="الأطباء وأنواع الزيارة" onBack backTo="/dashboard" actions={<HeaderActions />} />
       <div className="screen">
-        <SectionTitle>الأطباء</SectionTitle>
+        <SectionTitle meta="الاسم يظهر على كارت المريضة ورسالة التأكيد">الأطباء</SectionTitle>
         <div className="stack">
           {doctors.map((doctor) => (
             <Card key={doctor.id} className="tight">
@@ -54,32 +71,80 @@ export function DoctorsPage() {
           ))}
           {doctors.length === 0 ? <Card className="center muted">لا يوجد أطباء بعد</Card> : null}
         </div>
+        {canEdit ? (
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={() => setAddDoctor(true)}><Icon name="plus" size={16} />إضافة طبيب</Button>
+          </div>
+        ) : null}
 
-        <SectionTitle meta="المدة والسعر لكل نوع">أنواع الزيارة</SectionTitle>
+        <SectionTitle meta="المدة والسعر لكل نوع — اضغط النوع لتعديله">أنواع الزيارة</SectionTitle>
         <div className="stack">
           {types.map((type) => (
-            <Card key={type.id} className="tight" onClick={() => setEditType(type)}>
+            <Card key={type.id} className="tight" onClick={canEdit ? () => setEditType(type) : undefined}>
               <div className="row-between">
                 <div className="row" style={{ gap: 10 }}>
                   <span className="avatar sm" style={{ background: 'var(--plum-bg)', color: 'var(--plum)' }}>{type.name.charAt(0)}</span>
                   <div>
                     <div className="bold">{type.name}</div>
-                    <div className="muted small">{ar(type.minutes)} دقيقة</div>
+                    <div className="muted small">
+                      {ar(type.minutes)} دقيقة{(links[type.id] ?? []).length ? ` · ${ar((links[type.id] ?? []).length)} خدمة` : ''}
+                    </div>
                   </div>
                 </div>
                 <div className="row" style={{ gap: 10 }}>
-                  <span className="bold" style={{ color: 'var(--rose)' }}>{money(type.price)}</span>
-                  <span className="chevron"><Icon name="forward" size={18} /></span>
+                  <div style={{ textAlign: 'end' }}>
+                    <span className="bold" style={{ color: typeTotal(type, services, links[type.id] ?? []) === null ? 'var(--muted)' : 'var(--rose)' }}>
+                      {money(typeTotal(type, services, links[type.id] ?? []))}
+                    </span>
+                    {(links[type.id] ?? []).length ? (
+                      <div className="muted tiny">
+                        {money(type.price)} + خدمات {money((typeTotal(type, services, links[type.id] ?? []) ?? 0) - Number(type.price ?? 0))}
+                      </div>
+                    ) : null}
+                  </div>
+                  {canEdit ? <span className="chevron"><Icon name="forward" size={18} /></span> : null}
                 </div>
               </div>
+              {type.price === null ? <div className="muted tiny">اضغط النوع واكتب السعر</div> : null}
             </Card>
           ))}
+          {types.length === 0 ? <Card className="center muted">لا توجد أنواع زيارة بعد</Card> : null}
         </div>
+        {canEdit ? (
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={() => setAddType(true)}><Icon name="plus" size={16} />إضافة نوع زيارة</Button>
+          </div>
+        ) : null}
 
-        <div className="stack" style={{ marginTop: 14 }}>
-          <Button variant="ghost" block onClick={() => setAddType(true)}><Icon name="plus" size={16} />إضافة نوع زيارة</Button>
-          <Button variant="plain" block onClick={() => setAddDoctor(true)}>إضافة طبيب</Button>
+        <SectionTitle meta="الخدمات اللي بتقدمها العيادة، كل واحدة بسعرها">الخدمات</SectionTitle>
+        <div className="stack">
+          {services.map((service) => (
+            <Card key={service.id} className="tight" onClick={canEdit ? () => setEditService(service) : undefined}>
+              <div className="row-between">
+                <div className="row" style={{ gap: 10 }}>
+                  <span className="avatar sm" style={{ background: 'var(--plum-bg)', color: 'var(--plum)' }}>{service.name.charAt(0)}</span>
+                  <div>
+                    <div className="bold">{service.name}</div>
+                    <div className="muted small">خدمة</div>
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 10 }}>
+                  <span className="bold" style={{ color: service.price === null ? 'var(--muted)' : 'var(--rose)' }}>
+                    {money(service.price)}
+                  </span>
+                  {canEdit ? <span className="chevron"><Icon name="forward" size={18} /></span> : null}
+                </div>
+              </div>
+              {service.price === null ? <div className="muted tiny">اضغط الخدمة واكتب السعر</div> : null}
+            </Card>
+          ))}
+          {services.length === 0 ? <Card className="center muted">لا توجد خدمات مضافة بعد</Card> : null}
         </div>
+        {canEdit ? (
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={() => setAddService(true)}><Icon name="plus" size={16} />إضافة خدمة</Button>
+          </div>
+        ) : null}
       </div>
 
       <TypeSheet
@@ -89,6 +154,13 @@ export function DoctorsPage() {
         onSaved={async (message) => { setEditType(null); toast(message); await load(); }}
       />
       <TypeSheet open={addType} type={null} onClose={() => setAddType(false)} onSaved={async (message) => { setAddType(false); toast(message); await load(); }} />
+      <ServiceSheet
+        open={Boolean(editService)}
+        service={editService}
+        onClose={() => setEditService(null)}
+        onSaved={async (message) => { setEditService(null); toast(message); await load(); }}
+      />
+      <ServiceSheet open={addService} service={null} onClose={() => setAddService(false)} onSaved={async (message) => { setAddService(false); toast(message); await load(); }} />
       <DoctorSheet open={addDoctor} onClose={() => setAddDoctor(false)} onSaved={async () => { setAddDoctor(false); await load(); }} />
     </div>
   );
@@ -98,13 +170,30 @@ function TypeSheet({ open, type, onClose, onSaved }: { open: boolean; type: Visi
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState('20');
   const [price, setPrice] = useState('');
+  const [usedBy, setUsedBy] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [all, setAll] = useState<Service[]>([]);
+  const [picked, setPicked] = useState<number[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setName(type?.name ?? '');
     setMinutes(String(type?.minutes ?? 20));
     setPrice(type?.price === null || type?.price === undefined ? '' : String(type.price));
+    setUsedBy(null);
+    setConfirmDelete(false);
+    setPicked([]);
+    servicesRepo.list().then(setAll);
+    if (type) {
+      visitTypesRepo.usageCount(type.id).then(setUsedBy);
+      servicesRepo.forType(type.id).then((rows) => setPicked(rows.map((row) => row.id)));
+    }
   }, [open, type]);
+
+  const pickedTotal = all
+    .filter((service) => picked.includes(service.id))
+    .reduce((sum, service) => sum + Number(service.price ?? 0), 0);
+  const sheetTotal = Number(price || 0) + pickedTotal;
 
   return (
     <Sheet open={open} onClose={onClose} title={type ? 'تعديل نوع الزيارة' : 'نوع زيارة جديد'}>
@@ -112,17 +201,95 @@ function TypeSheet({ open, type, onClose, onSaved }: { open: boolean; type: Visi
         <Field label="الاسم" value={name} onChange={setName} placeholder="كشف" />
         <div className="row" style={{ gap: 10 }}>
           <div className="grow"><Field label="المدة (دقيقة)" value={minutes} onChange={setMinutes} inputMode="numeric" /></div>
-          <div className="grow"><Field label="السعر (ج.م)" value={price} onChange={setPrice} inputMode="numeric" placeholder="بدون سعر" /></div>
+          <div className="grow"><Field label="السعر (ج.م)" value={price} onChange={setPrice} inputMode="numeric" placeholder="٣٠٠" /></div>
         </div>
+        <div className="muted tiny">السعر بيظهر على كارت الحجز وفي الفاتورة، وتقدر تسيبه فاضي لو النوع بدون سعر.</div>
+
+        <div>
+          <div className="field-label" style={{ marginBottom: 6 }}>خدمات بتتحسب مع النوع</div>
+          {all.length === 0 ? (
+            <div className="muted tiny">ضيف خدمات من قسم «الخدمات» تحت، وبعدها اربطها بالنوع هنا.</div>
+          ) : (
+            <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+              {all.map((service) => {
+                const on = picked.includes(service.id);
+                return (
+                  <button
+                    key={service.id}
+                    className={`seg-item ${on ? 'active' : ''}`}
+                    onClick={() => setPicked((prev) => (on ? prev.filter((id) => id !== service.id) : [...prev, service.id]))}
+                  >
+                    {service.name} · {money(service.price)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="muted tiny" style={{ marginTop: 6 }}>
+            سعر الخدمة بيتقرأ من قسم الخدمات — ما بتتكتبش هنا تاني.
+          </div>
+        </div>
+
+        <div className="kv" style={{ borderTop: '1px dashed var(--line)', paddingTop: 8 }}>
+          <span className="k bold">إجمالي النوع</span>
+          <span className="v bold" style={{ color: 'var(--rose)' }}>{money(sheetTotal)}</span>
+        </div>
+
         <Button block onClick={async () => {
           const payload = { name: name.trim() || 'زيارة', minutes: Number(minutes) || 20, price: price ? Number(price) : null };
+          const id = type ? type.id : await visitTypesRepo.create(payload);
           if (type) await visitTypesRepo.update(type.id, payload);
-          else await visitTypesRepo.create(payload);
+          await servicesRepo.setForType(id, picked);
           await onSaved(type ? 'تم تحديث نوع الزيارة' : 'تمت إضافة نوع الزيارة');
         }}>حفظ</Button>
         {type ? (
-          <Button variant="ghost" block onClick={async () => { await visitTypesRepo.remove(type.id); await onSaved('تم حذف نوع الزيارة'); }}>
-            <Icon name="trash" size={16} />حذف النوع
+          confirmDelete ? (
+            <div className="notice">
+              <Icon name="alert" size={16} />
+              <div>
+                النوع مستخدم في {ar(usedBy ?? 0)} حجز. الحجوزات دي هتفضل باسم النوع القديم، والنوع هيتشال من قائمة الحجز الجديدة.
+                <div style={{ marginTop: 8 }}>
+                  <Button variant="ghost" block className="btn-sm" onClick={async () => { await visitTypesRepo.remove(type.id); await onSaved('تم حذف نوع الزيارة'); }}>
+                    تأكيد الحذف
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <Button variant="ghost" block onClick={() => setConfirmDelete(true)}>
+              <Icon name="trash" size={16} />حذف النوع
+            </Button>
+          )
+        ) : null}
+      </div>
+    </Sheet>
+  );
+}
+
+function ServiceSheet({ open, service, onClose, onSaved }: { open: boolean; service: Service | null; onClose: () => void; onSaved: (message: string) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setName(service?.name ?? '');
+    setPrice(service?.price === null || service?.price === undefined ? '' : String(service.price));
+  }, [open, service]);
+
+  return (
+    <Sheet open={open} onClose={onClose} title={service ? 'تعديل الخدمة' : 'خدمة جديدة'}>
+      <div className="stack">
+        <Field label="اسم الخدمة" value={name} onChange={setName} placeholder="مثال: سونار مهبلي" />
+        <Field label="السعر (ج.م)" value={price} onChange={setPrice} inputMode="numeric" placeholder="٢٥٠" />
+        <Button block onClick={async () => {
+          const payload = { name: name.trim() || 'خدمة', price: price ? Number(price) : null };
+          if (service) await servicesRepo.update(service.id, payload);
+          else await servicesRepo.create(payload);
+          await onSaved(service ? 'تم تحديث الخدمة' : 'تمت إضافة الخدمة');
+        }}>حفظ</Button>
+        {service ? (
+          <Button variant="ghost" block onClick={async () => { await servicesRepo.remove(service.id); await onSaved('تم حذف الخدمة'); }}>
+            <Icon name="trash" size={16} />حذف الخدمة
           </Button>
         ) : null}
       </div>

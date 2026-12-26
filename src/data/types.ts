@@ -50,6 +50,14 @@ export interface VisitType {
   is_active: number;
 }
 
+export interface Service {
+  id: number;
+  name: string;
+  price: number | null;
+  sort: number;
+  is_active: number;
+}
+
 export interface Patient {
   id: number;
   file_no: string;
@@ -87,6 +95,13 @@ export interface Booking {
   price: number | null;
   source: string;
   created_at: string;
+}
+
+export interface LineItem {
+  id: number;
+  label: string;
+  amount: number;
+  service_id?: number | null;
 }
 
 export interface BookingRow extends Booking {

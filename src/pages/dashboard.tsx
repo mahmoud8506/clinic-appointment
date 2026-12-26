@@ -6,16 +6,18 @@ import { navigate } from '../router';
 import { Card, Header, RefBadge, SectionTitle, Stat, StatusChip } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, money, shortDate, todayISO } from '../lib/format';
+import type { PageId } from '../lib/permissions';
 
-const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose' | 'plum' | 'green' }> = [
-  { icon: 'clipboard', label: 'أنواع الزيارة', to: '/doctors', tone: 'rose' },
-  { icon: 'calendar', label: 'مواعيد العمل', to: '/settings-hours', tone: 'plum' },
-  { icon: 'users', label: 'حسابات الفريق', to: '/team', tone: 'plum' },
-  { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green' },
+const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose' | 'plum' | 'green'; page: PageId }> = [
+  { icon: 'clipboard', label: 'أنواع الزيارة', to: '/doctors', tone: 'rose', page: 'doctors' },
+  { icon: 'calendar', label: 'مواعيد العمل', to: '/settings-hours', tone: 'plum', page: 'settings' },
+  { icon: 'users', label: 'حسابات الفريق', to: '/team', tone: 'plum', page: 'team' },
+  { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green', page: 'revenue' },
+  { icon: 'lock', label: 'الصلاحيات', to: '/permissions', tone: 'plum', page: 'permissions' },
 ];
 
 export function DashboardPage() {
-  const { clinic, session, canSeeMoney, openBell } = useApp();
+  const { clinic, session, canSeeMoney, can, openBell } = useApp();
   const [stats, setStats] = useState({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [] as BookingRow[] });
   const [recent, setRecent] = useState<BookingRow[]>([]);
   const today = todayISO();
@@ -45,7 +47,7 @@ export function DashboardPage() {
 
         <SectionTitle>اختصارات</SectionTitle>
         <div className="grid2" style={{ gap: 8, gridTemplateColumns: "1fr 1fr 1fr 1fr" }}>
-          {shortcuts.filter((item) => canSeeMoney || item.to !== '/revenue').map((item) => (
+          {shortcuts.filter((item) => can(item.page, 'view')).map((item) => (
             <button key={item.to} className="card clickable" onClick={() => navigate(item.to)} style={{ padding: '14px 6px' }}>
               <div style={{ display: 'grid', placeItems: 'center', gap: 8 }}>
                 <span style={{

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo } from '../data/repo';
-import type { BookingRow, VisitType } from '../data/types';
+import { bookingsRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo } from '../data/repo';
+import type { BookingRow, LineItem, VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, clock12, longDate, shortDate } from '../lib/format';
+import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
+import { ar, clock12, longDate, money, shortDate } from '../lib/format';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
   const app = useAppOptional();
@@ -264,9 +265,18 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
 export function PassPage({ id, guest = false }: { id: number; guest?: boolean }) {
   const app = useAppOptional();
   const session = app?.session ?? null;
+  const canMoney = app?.canSeeMoney ?? false;
+  const canEditPrices = app?.canEditPrices ?? false;
   const [booking, setBooking] = useState<BookingRow | null>(null);
+  const [items, setItems] = useState<LineItem[]>([]);
+  const [editorOpen, setEditorOpen] = useState(false);
 
-  useEffect(() => { bookingsRepo.get(id).then((row) => setBooking(row ?? null)); }, [id]);
+  const load = useCallback(async () => {
+    setBooking((await bookingsRepo.get(id)) ?? null);
+    setItems(await itemsRepo.forBooking(id));
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
 
   if (!booking) return <div className="screen"><Card className="center muted">جارٍ التحميل…</Card></div>;
 
@@ -302,7 +312,21 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
             <span className="k">الموعد</span>
             <span className="v" style={{ color: 'var(--rose)' }}>{longDate(booking.date)} · {clock12(booking.time)}</span>
           </div>
+          {canMoney ? (
+            <>
+              <div className="hr-dashed" />
+              <PriceBlock price={booking.price} items={items} />
+            </>
+          ) : null}
         </Card>
+
+        {canEditPrices && booking.status !== 'done' ? (
+          <div style={{ marginTop: 12 }}>
+            <Button variant="ghost" block onClick={() => setEditorOpen(true)}>
+              <Icon name="edit" size={16} />تعديل نوع الزيارة أو إضافة بند
+            </Button>
+          </div>
+        ) : null}
 
         {guest ? (
           <div className="notice" style={{ marginTop: 12 }}>
@@ -320,6 +344,13 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
             : 'الكارت موجود في التطبيق في أي وقت — امسحيه من «كارت الحجز».'}
         </div>
       </div>
+
+      <BookingEditorSheet
+        open={editorOpen}
+        bookingId={id}
+        onClose={() => setEditorOpen(false)}
+        onChanged={load}
+      />
     </div>
   );
 }
