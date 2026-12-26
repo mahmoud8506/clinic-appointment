@@ -95,7 +95,9 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.fillStyle = ink;
   fitText(ctx, patient.name, W / 2, 528, W - 150, 56, 800);
   ctx.fillStyle = muted;
-  fitText(ctx, `ملف ${fileLabel(patient.file_no)}`, W / 2, 580, W - 160, 32, 700);
+  // the file number and her own mobile, the same mobile that is her username
+  const identity = [fileLabel(patient.file_no), patient.phone.replace(/\D/g, '')].filter(Boolean).join(' · ');
+  fitText(ctx, identity, W / 2, 580, W - 140, 32, 700);
 
   // the QR carries her current booking, so it is renewed with every booking
   const qr = await qrDataUrl(next?.ref ? next.ref : `patient:${patient.id}`);

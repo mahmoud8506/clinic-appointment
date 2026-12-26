@@ -25,7 +25,8 @@ export function money(value: number | null | undefined): string {
   const frac = Math.round(Math.abs(rounded - whole) * 100);
   const grouped = Math.abs(whole).toLocaleString('en-US');
   const sign = rounded < 0 ? '−' : '';
-  return frac ? `${sign}${ar(`${grouped}.${String(frac).padStart(2, '0')}`)} ج.م` : `${sign}${ar(grouped)} ج.م`;
+  // Money prints in Latin digits: the Arabic-Indic zero is a dot, so ٢٠٠ reads like ٢.٠٠.
+  return frac ? `${sign}${grouped}.${String(frac).padStart(2, '0')} ج.م` : `${sign}${grouped} ج.م`;
 }
 
 export const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
