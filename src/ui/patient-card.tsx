@@ -75,11 +75,11 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.textAlign = 'center';
   ctx.direction = 'rtl';
   ctx.font = font(46, 700);
-  drawFitted(ctx, clinic.name || 'عيادة', W / 2, 214, W - 120, 46, 700);
+  drawWrapped(ctx, clinic.name || 'عيادة', W / 2, 196, W - 140, 46, 52);
   const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
   if (doctorLine) {
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    drawWrapped(ctx, doctorLine, W / 2, 266, W - 140, 32, 36);
+    drawWrapped(ctx, doctorLine, W / 2, 292, W - 140, 32, 36);
     ctx.fillStyle = '#ffffff';
   }
 
@@ -109,12 +109,14 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.stroke();
   if (qrImg) ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
-  // next appointment
+  // next appointment — the box and the arrival note only exist when there is one
   const boxY = qrY + qrSize + 60;
-  ctx.fillStyle = '#fdf2f7';
-  ctx.beginPath();
-  roundRect(ctx, 70, boxY, W - 140, next ? 200 : 140, 32);
-  ctx.fill();
+  if (next) {
+    ctx.fillStyle = '#fdf2f7';
+    ctx.beginPath();
+    roundRect(ctx, 70, boxY, W - 140, 200, 32);
+    ctx.fill();
+  }
 
   ctx.direction = 'rtl';
   if (next) {
@@ -130,18 +132,20 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   } else {
     ctx.fillStyle = muted;
     ctx.font = font(36, 700);
-    ctx.fillText('لا يوجد موعد قادم', W / 2, boxY + 92);
+    ctx.fillText('لا يوجد موعد قادم', W / 2, boxY + 40);
   }
 
-  ctx.fillStyle = plum;
-  ctx.font = font(34, 700);
-  ctx.fillText('برجاء الحضور قبل الموعد بربع ساعة', W / 2, H - 165);
+  if (next) {
+    ctx.fillStyle = plum;
+    ctx.font = font(34, 700);
+    ctx.fillText('برجاء الحضور قبل الموعد بربع ساعة', W / 2, H - 165);
+  }
 
   // footer
   ctx.fillStyle = muted;
   ctx.font = font(28);
   if (clinic.address) drawFitted(ctx, clinic.address, W / 2, H - 96, W - 120, 28, 400);
-  if (clinic.phone) drawFitted(ctx, formatPhone(clinic.phone), W / 2, H - 48, W - 120, 28, 400);
+  if (clinic.phone) drawFitted(ctx, clinic.phone.replace(/\D/g, ''), W / 2, H - 48, W - 120, 28, 400);
 
   return canvas;
 }
