@@ -80,7 +80,7 @@ function homeFor(role: Session['role']): string {
 
 function allowed(role: Session['role'], route: string): boolean {
   const [head] = segments(route);
-  if (role === 'patient') return head === 'portal' || head === 'pass';
+  if (role === 'patient') return ['portal', 'pass', 'booking'].includes(head ?? '');
   if (role === 'secretary') {
     return ['today', 'queue', 'patients', 'patient', 'booking', 'pass'].includes(head ?? '');
   }
