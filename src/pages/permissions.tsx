@@ -44,7 +44,7 @@ export function PermissionsPage() {
     <div>
       <Header title="الصلاحيات" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
-        <div className="seg" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
+        <div className="seg" style={{ justifyContent: 'flex-start', marginBottom: 12 }}>
           {PERM_ROLES.map((item) => (
             <button
               key={item.id}

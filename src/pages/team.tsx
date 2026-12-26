@@ -210,7 +210,7 @@ function TypeSheet({ open, type, onClose, onSaved }: { open: boolean; type: Visi
           {all.length === 0 ? (
             <div className="muted tiny">ضيف خدمات من قسم «الخدمات» تحت، وبعدها اربطها بالنوع هنا.</div>
           ) : (
-            <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+            <div className="wrap" style={{ justifyContent: 'flex-start' }}>
               {all.map((service) => {
                 const on = picked.includes(service.id);
                 return (
@@ -429,7 +429,7 @@ function AddStaffForm({ onSaved }: { clinicName: string; onSaved: () => Promise<
 
   return (
     <div className="stack">
-      <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+      <div className="wrap" style={{ justifyContent: 'flex-start' }}>
         <button className={`seg-item ${role === 'secretary' ? 'active' : ''}`} onClick={() => setRole('secretary')}>سكرتيرة</button>
         <button className={`seg-item ${role === 'doctor' ? 'active' : ''}`} onClick={() => setRole('doctor')}>طبيب</button>
       </div>

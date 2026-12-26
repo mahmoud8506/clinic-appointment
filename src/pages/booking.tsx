@@ -216,7 +216,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
         ) : null}
 
         <SectionTitle>نوع الزيارة</SectionTitle>
-        <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+        <div className="wrap" style={{ justifyContent: 'flex-start' }}>
           {types.map((type) => (
             <button key={type.id} className={`seg-item ${typeId === type.id ? 'active' : ''}`} onClick={() => setTypeId(type.id)}>
               {type.name}
@@ -232,7 +232,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
         ) : null}
 
         <SectionTitle meta={`${ar(days.length)} أيام متاحة`}>التاريخ المتاح</SectionTitle>
-        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-start' }}>
           {days.map((day) => (
             <button
               key={day.date}
@@ -253,7 +253,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
 
         <SectionTitle meta={open ? `${ar(freeCount)} من ${ar(slots.length)} متاحة` : 'مغلق'}>الوقت المناسب</SectionTitle>
         {open ? (
-          <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+          <div className="wrap" style={{ justifyContent: 'flex-start' }}>
             {slots.map((slot) => (
               <button
                 key={slot.time}

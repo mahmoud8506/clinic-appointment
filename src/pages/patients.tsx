@@ -54,7 +54,7 @@ export function PatientsPage() {
           </span>
         </div>
 
-        <div className="seg" style={{ justifyContent: 'flex-end', marginBottom: 14 }}>
+        <div className="seg" style={{ justifyContent: 'flex-start', marginBottom: 14 }}>
           {([
             ['all', `الكل ${ar(all.length)}`],
             ['upcoming', `عندها موعد قادم ${ar(upcomingCount)}`],

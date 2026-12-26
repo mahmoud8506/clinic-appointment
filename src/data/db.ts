@@ -27,6 +27,8 @@ export async function openDatabase(): Promise<SqlDriver> {
   const seeded = await driver.query<{ n: number }>('SELECT COUNT(*) AS n FROM clinic');
   if (!Number(seeded[0]?.n)) await seedDefaults(driver);
 
+  await dropStarterTypes(driver);
+
   return driver;
 }
 
@@ -56,4 +58,23 @@ export async function replaceDatabaseFile(bytes: Uint8Array): Promise<void> {
   db.close();
   driver = null;
   sqlDriver = null;
+}
+
+/**
+ * Older installs were seeded with three placeholder visit types (كشف، متابعة،
+ * استشارة) that nobody configured. They are removed once, and only while they
+ * are still untouched: no price, no booking, no visit.
+ */
+const STARTER_TYPES = ['كشف', 'متابعة', 'استشارة'];
+
+async function dropStarterTypes(driver: SqlDriver): Promise<void> {
+  const done = await driver.query<{ value: number }>("SELECT value FROM counters WHERE name = 'starter_types_cleaned'");
+  if (done.length) return;
+  for (const name of STARTER_TYPES) {
+    await driver.run(`DELETE FROM visit_types
+      WHERE name = ? AND price IS NULL
+        AND id NOT IN (SELECT visit_type_id FROM bookings)
+        AND id NOT IN (SELECT visit_type_id FROM visits)`, [name]);
+  }
+  await driver.run("INSERT OR REPLACE INTO counters (name, value) VALUES ('starter_types_cleaned', 1)");
 }

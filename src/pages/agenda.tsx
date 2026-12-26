@@ -179,7 +179,7 @@ export function QueuePage() {
     <div>
       <Header title="قائمة الانتظار" subtitle={longDate(today)} onBack backTo="/today" actions={<HeaderActions />} />
       <div className="screen">
-        <div className="row" style={{ gap: 8, marginBottom: 12, justifyContent: 'flex-end' }}>
+        <div className="row" style={{ gap: 8, marginBottom: 12, justifyContent: 'flex-start' }}>
           <Chip tone="rose">{ar(inRoom ? 1 : 0)} في الحجرة</Chip>
           <Chip tone="plum">{ar(waiting.length)} في الانتظار</Chip>
         </div>

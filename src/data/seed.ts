@@ -19,10 +19,8 @@ export async function seedDefaults(db: SqlDriver): Promise<void> {
     await db.run('INSERT INTO work_hours (dow, is_open, p1_from, p1_to, p2_from, p2_to) VALUES (?, ?, ?, ?, ?, ?)',
       [dow, open, p1f, p1t, p2f, p2t]);
   }
-  const starter: Array<[string, number]> = [['كشف', 20], ['متابعة', 15], ['استشارة', 20]];
-  for (let i = 0; i < starter.length; i += 1) {
-    await db.run('INSERT INTO visit_types (name, minutes, price, sort) VALUES (?, ?, NULL, ?)', [starter[i][0], starter[i][1], i]);
-  }
+  // No starter visit types: the first-run setup asks the clinic to add its own,
+  // so the booking page never shows types nobody configured.
 }
 
 /**

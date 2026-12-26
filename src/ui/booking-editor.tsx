@@ -155,7 +155,7 @@ export function BookingEditorSheet({
 
           <div>
             <div className="field-label" style={{ marginBottom: 6 }}>نوع الزيارة</div>
-            <div className="wrap" style={{ justifyContent: 'flex-end' }}>
+            <div className="wrap" style={{ justifyContent: 'flex-start' }}>
               {types.map((type) => (
                 <button
                   key={type.id}
@@ -208,7 +208,7 @@ export function BookingEditorSheet({
           <div>
             <div className="field-label" style={{ marginBottom: 6 }}>إضافة خدمة للزيارة</div>
             {available.length ? (
-              <div className="wrap" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+              <div className="wrap" style={{ justifyContent: 'flex-start', marginBottom: 8 }}>
                 {available.map((service) => (
                   <button
                     key={service.id}
