@@ -41,7 +41,8 @@ export function TodayPage() {
     <div>
       <Header
         title={date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}
-        link={<button className="hdr-link" onClick={() => navigate('/patients')}>واجهة المرضى</button>}
+        onBack
+        backTo="/dashboard"
         actions={<HeaderActions />}
       />
       <div className="screen">
