@@ -1,0 +1,23 @@
+name: fix5
+on:
+  push:
+    paths:
+      - '.github/workflows/fix5.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICL0qMGsCA3A1LnB5AIVSUWvbMBB+969QNYpl8GR3jNG189NWysYooWNvhaHIZ0eLIgnpXKf/fmcnodnSMj0Y6+777vvudGYTfESWnlLWQsfSsBShVOWyuMoYndT4AI5C4LRvjesbPmD39pIXMoJqRTGjDBGl9oNDoYqz5uJqqidha1Bw5fTKR3be8vNnzI62L81H/kL5MRoEkUgmWKVBkKfygojZouEp6sqaZWU2qgeJiWeT70XJ2f5ESN4+gtDKPaok0X9RqH7efxf5TKl+B+jzktXy8kNRXD84/kytKra4u2VrgJCYYhiVS0FFcMiWSq/7SC20x+FrQn1b3Nyy0Q+WMkN0zBCYXK/lgzvU1d4lZMH1rGGv2aJsPtk5cGiugmLSgutxxT417H1d/6rruqAOZ6FDo4Q6Ju7EOquQ1Fqvhw0ZlZqeDOHGwnQT+c7FX4ITQ46mJbGGbdT239QKTL/Ck9xeTuOWUjOwB/zsHcKWdN61J02dTdj/NTFhZGes/YFPFqhy/qabT/4S6B40ipretJzMzZ+TYm1U49dp0vvFmNH1MexgZW7i9bX5uNuaIgvR0Ci5X9P/H5u/uJJLAwAA'
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Store the clinic logo as PNG so a transparent background stays transparent instead of turning black"
+          git push
