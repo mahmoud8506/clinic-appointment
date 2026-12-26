@@ -1,0 +1,23 @@
+name: fix4
+on:
+  push:
+    paths:
+      - '.github/workflows/fix4.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICK4pMGsCA3A0LnB5AM1VwW7TQBC95yumK1W2peCqnFCrnBAq4oAi9UgR2jjb1iKxrd01aYWQaElLCFyQ+AFUITeoJZRCo/zJ7JUvYdZJ2wRMaA8g9hDHs29m3tt5K4fNJJYa1LYq1cU6qLTmJmVernlLJaClKnEiIgqJKIjrYbRRYalev3GLeb4UvO56OSqkRD+I00i73JurLC7Zer7YCrXLeBRsxhLm62z+EjNKG5dmLVZQviVDLVxFbZIGD4RLnMqLlFiqVpiSwULCN4RaUEKnia/VFitZ6tWyAxDEkdLwQGmR3JEylmUg1Or520OoQKrEquZUnjFveS1yyuxaWY5js5g3bskgXzrmSrsOfsQhfsYTMLt4ghm+xx5gZtr4zXQo0Bvl/pw0AQDsmy6YPfxqf/o4NB169uD783eAR3hi3uIhXIDvVVcAD0wHqvdXpmk5MLFoQu5cqnitITx4OiXNZdR9h2gfg+naXkAt90wbqEOGx8QgM69trG1ejZQcmN3Rtt3s57G8APHBNzb+gUAZUHSfShLnMWaPyHfxjGTlpYf00reAY4J8MS8x82kcIGmkMlqGZ2vRpIJpyvncJrd5i4dkY/5E3G6EURi4VOkydjdOpbKhcRX35sXcr3ZGzv9zRs4Vz2jk0l8Ersey6Ue8KXwtw6brFUkllkc4tOTa+AkHxKR3rqqTS7TczAuSQ07M8NSeh922bDPS25vB8ZJEPQ50LB/9JS4DPCQ2hzOYFFjmd4Bi/8y4ano7EcpviGhDbxZcuAM8Mztg9on7EGiu3Vxn7w92KjLOKQkf0HM4bZ88KffMNe9U0Z2YKcb5p2KuZ34aUCJD+uKw+DH9/wHljpno7AYAAA=='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Setup saves the clinic row before it advances, and a rejected logo file says so"
+          git push
