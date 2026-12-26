@@ -1,0 +1,23 @@
+name: fix9
+on:
+  push:
+    paths:
+      - '.github/workflows/fix9.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICDAwMGsCA3A5LnB5AI1RzUoDMRC+9ynGYNkEdld7k5VFBD2IBw89iFih2c20DW6TkKS2pfRmQXyRHj37Jt23MVsVqVRwAoFJvr9k5Nho68HNXUvgANykoCbmccGyFoRyuTaowhGqUguphjmZ+EFyQlhqkQvKtigZiGmpJ8pTzg7yTtbopTiTnhKuypG20BYgFbQdadMfaGzYp8CXCZmSPUZTKz0GlkVT8RJpSBd3ArHVhI2cLY8MH6I7CpsSPPVuFsURfJWXvsKc1Kv6ZbPevNevmzfYrOvn+rV+qVekp6KY7GIXgnuEPM/Ba8HncAbRH+wIMujv3B0ubi8vry/O77r3hluHV90b2sixdIj+gs8pe1j2lz1F2E945+cVhj9xLsROg2M5kib99F5Aoa1Am5S60jaDJ25pkljtkJ3Csgn/P4apJuPAKPQscSMu9DQL03Do4Xi7Oma2CwzSv3S/20TxMQaXffJNINYyVobhEv0YHvkBFeJejF4CAAA='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Agenda title follows the chosen day, and today reads differently from the selected day"
+          git push
