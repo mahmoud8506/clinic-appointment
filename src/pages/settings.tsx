@@ -5,7 +5,8 @@ import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
-import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, Stepper, useToast } from '../ui/components';
+import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, StatusChip, Stepper, useToast } from '../ui/components';
+import { STATUS_FLOW } from '../data/types';
 import { Icon } from '../ui/icons';
 import { HoursEditor } from '../ui/hours-editor';
 import { ar, longDate } from '../lib/format';
@@ -24,6 +25,18 @@ export function SettingsPage() {
           <RowLink icon="calendar" title="أيام وساعات العمل" subtitle="أيام الأسبوع ومواعيد الفتح والإغلاق" onClick={() => navigate('/settings-hours')} />
           <RowLink icon="clock" title="مدة الكشف" subtitle={`المدة الافتراضية ${ar(clinic.exam_minutes)} دقيقة`} onClick={() => navigate('/settings-booking')} />
           <RowLink icon="users" title="سعة الموعد" subtitle={`${ar(clinic.slot_capacity)} مرضى في نفس الوقت`} onClick={() => navigate('/settings-booking')} />
+        </Card>
+
+        <SectionTitle meta="بالترتيب، وكل حالة بلونها">حالات الحجز</SectionTitle>
+        <Card className="tight">
+          <div className="wrap" style={{ justifyContent: 'flex-start' }}>
+            {STATUS_FLOW.map((status) => (
+              <StatusChip key={status} status={status} />
+            ))}
+          </div>
+          <div className="muted tiny" style={{ marginTop: 8 }}>
+            الحجز بيبدأ «قيد التنفيذ»، وبعد إرسال تأكيد الواتساب يبقى «محجوز»، وبعدين وصلت العيادة ← في الحجرة ← خلصت.
+          </div>
         </Card>
 
         <SectionTitle>الحجز والتواصل</SectionTitle>

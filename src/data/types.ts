@@ -141,10 +141,13 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   confirmed: 'مؤكد',
   arrived: 'وصلت العيادة',
   in_room: 'في الحجرة',
-  done: 'تمت الزيارة',
+  done: 'خلصت',
   no_show: 'لم تحضر',
   cancelled: 'ملغي',
 };
+
+/** حالات الحجز بالترتيب اللي بيشوفه الدكتور، وكل واحدة بلونها. */
+export const STATUS_FLOW: BookingStatus[] = ['pending', 'booked', 'arrived', 'in_room', 'done', 'cancelled'];
 
 export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'muted'> = {
   pending: 'rose',
