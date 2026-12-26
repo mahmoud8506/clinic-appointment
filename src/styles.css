@@ -349,3 +349,6 @@ a { color: inherit; text-decoration: none; }
   background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line);
 }
+
+.stat { display: block; width: 100%; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 14px 8px; }
+.stat:active { transform: scale(0.99); }

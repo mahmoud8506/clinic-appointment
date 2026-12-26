@@ -3,7 +3,7 @@ import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, statsRepo } from '../data/repo';
 import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
-import { Card, Header, RefBadge, SectionTitle, Stat, StatusChip } from '../ui/components';
+import { Card, Header, RefBadge, SectionTitle, StatusChip } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, money, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
@@ -18,7 +18,7 @@ const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose'
 
 export function DashboardPage() {
   const { clinic, session, canSeeMoney, can, openBell } = useApp();
-  const [stats, setStats] = useState({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [] as BookingRow[] });
+  const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; bookings: BookingRow[] }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [] });
   const [recent, setRecent] = useState<BookingRow[]>([]);
   const today = todayISO();
 
@@ -40,11 +40,31 @@ export function DashboardPage() {
           <div className="muted">{longDate(today)}</div>
         </div>
 
+        {/* الأرقام من نفس مصدر صفحة المواعيد، وكل كارت بيفتح القائمة بتاعته */}
         <div className="grid2">
-          <Stat value={ar(stats.all)} label="مواعيد اليوم" />
-          <Stat value={ar(stats.arrived)} label="وصلوا العيادة" />
-          {canSeeMoney ? <Stat value={money(stats.revenue)} label="إيراد اليوم" /> : <Stat value={ar(stats.visits)} label="زيارات اليوم" />}
-          <Stat value={ar(stats.waiting)} label="قيد الانتظار" />
+          <button className="stat" onClick={() => navigate('/today')}>
+            <div className="stat-value">{ar(stats.all)}</div>
+            <div className="stat-label">مواعيد اليوم</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
+            <div className="stat-value">{ar(stats.arrived)}</div>
+            <div className="stat-label">وصلوا العيادة</div>
+          </button>
+          {canSeeMoney ? (
+            <button className="stat" onClick={() => navigate('/revenue')}>
+              <div className="stat-value">{money(stats.revenue)}</div>
+              <div className="stat-label">إيراد اليوم</div>
+            </button>
+          ) : (
+            <button className="stat" onClick={() => navigate('/today?only=arrived')}>
+              <div className="stat-value">{ar(stats.visits)}</div>
+              <div className="stat-label">زيارات اليوم</div>
+            </button>
+          )}
+          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
+            <div className="stat-value">{ar(stats.waiting)}</div>
+            <div className="stat-label">قيد الانتظار</div>
+          </button>
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>

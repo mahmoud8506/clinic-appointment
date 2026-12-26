@@ -9,6 +9,7 @@ import { ar, addDays, clock12, longDate, MONTHS, parseISO, shortDate, todayISO, 
 
 export function TodayPage() {
   const { canSeeMoney, session } = useApp();
+  const only = new URLSearchParams(location.hash.split('?')[1] ?? '').get('only');
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; byStatus: Record<string, number> }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, byStatus: {} });
   const today = todayISO();
@@ -88,9 +89,15 @@ export function TodayPage() {
           ))}
         </div>
 
-        <SectionTitle meta="اضغط الاسم لفتح الملف">{date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}</SectionTitle>
+        <SectionTitle meta={only ? 'قائمة مفلترة — ارجع لـ«مواعيد اليوم» للكل' : 'اضغط الاسم لفتح الملف'}>
+          {only === 'arrived' ? 'اللي وصلوا العيادة' : only === 'waiting' ? 'اللي في الانتظار' : date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
+        </SectionTitle>
         <div className="stack">
-          {bookings.map((booking) => {
+          {bookings.filter((booking) => {
+            if (only === 'arrived') return ['arrived', 'in_room', 'done'].includes(booking.status);
+            if (only === 'waiting') return ['arrived', 'in_room'].includes(booking.status);
+            return true;
+          }).map((booking) => {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
             return (
               <Card key={booking.id} className="tight">
