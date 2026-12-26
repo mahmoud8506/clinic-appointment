@@ -316,7 +316,7 @@ export function PatientFilePage({ id }: { id: number }) {
                       {canSeeMoney ? (
                         <div className="muted small">
                           الإجمالي {money(totalOf(booking.price, [{ id: 0, label: '', amount: extras[booking.id] ?? 0 }]))}
-                          {(extras[booking.id] ?? 0) > 0 ? ` · منها بند ${money(extras[booking.id])}` : ''}
+                          {(extras[booking.id] ?? 0) > 0 ? ` · منها خدمات ${money(extras[booking.id])}` : ''}
                         </div>
                       ) : null}
                       {changes[booking.id] ? <div className="muted tiny">{changes[booking.id]}</div> : null}

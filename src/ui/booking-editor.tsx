@@ -29,7 +29,7 @@ export function PriceBlock({
       {items.map((item) => (
         <div className="kv" key={item.id}>
           <span className="k">
-            بند · {item.label}
+            خدمة · {item.label}
             {item.service_id && servicePrices && servicePrices[item.service_id] !== item.amount ? (
               <span className="chip chip-rose tiny" style={{ marginInlineStart: 6 }}>معدّل للزيارة</span>
             ) : null}
@@ -88,9 +88,11 @@ export function BookingEditorSheet({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
+  const availableServices = services;
   const [editing, setEditing] = useState<LineItem | null>(null);
   const [editAmount, setEditAmount] = useState('');
   const toast = useToast();
+  const available = availableServices.filter((service) => !items.some((item) => item.service_id === service.id));
 
   const load = useCallback(async () => {
     if (!bookingId) return;
@@ -204,14 +206,35 @@ export function BookingEditorSheet({
           ) : null}
 
           <div>
-            <div className="field-label" style={{ marginBottom: 6 }}>إضافة بند</div>
+            <div className="field-label" style={{ marginBottom: 6 }}>إضافة خدمة للزيارة</div>
+            {available.length ? (
+              <div className="wrap" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+                {available.map((service) => (
+                  <button
+                    key={service.id}
+                    className="seg-item"
+                    onClick={async () => {
+                      if (!bookingId) return;
+                      setError('');
+                      try {
+                        await itemsRepo.addToBooking(bookingId, service.name, Number(service.price ?? 0));
+                        await load();
+                        await onChanged();
+                      } catch (err) { setError((err as Error).message); }
+                    }}
+                  >
+                    {service.name}{service.price === null ? '' : ` · ${money(service.price)}`}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="row" style={{ gap: 8 }}>
-              <div className="grow"><Field label="اسم البند" value={label} onChange={setLabel} placeholder="مثال: سونار" /></div>
+              <div className="grow"><Field label="خدمة غير موجودة في القائمة" value={label} onChange={setLabel} placeholder="اكتب اسم الخدمة" /></div>
               <div style={{ width: 110 }}><Field label="المبلغ" value={amount} onChange={setAmount} inputMode="numeric" placeholder="١٥٠" /></div>
             </div>
             <div style={{ marginTop: 8 }}>
               <Button variant="soft" block className="btn-sm" onClick={addItem}>
-                <Icon name="plus" size={15} />إضافة البند
+                <Icon name="plus" size={15} />إضافة الخدمة
               </Button>
             </div>
           </div>

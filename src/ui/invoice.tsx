@@ -37,7 +37,7 @@ export function InvoiceSheet({
         <div className="kv"><span className="k">سعر الزيارة</span><span className="v">{base > 0 ? baseLabel(base) : 'بدون سعر'}</span></div>
         {items.map((item) => (
           <div className="kv" key={item.id}>
-            <span className="k">بند · {item.label}</span>
+            <span className="k">خدمة · {item.label}</span>
             <span className="v" style={{ color: 'var(--plum)' }}>+ {money(item.amount)}</span>
           </div>
         ))}
