@@ -190,6 +190,14 @@ export const usersRepo = {
 };
 
 export const bookingsRepo = {
+  /** How many bookings each day in a range carries, for the agenda day strip. */
+  async countsBetween(from: string, to: string): Promise<Record<string, number>> {
+    const rows = await q<{ date: string; n: number }>(
+      "SELECT date, COUNT(*) AS n FROM bookings WHERE date >= ? AND date <= ? AND status != 'cancelled' GROUP BY date", [from, to]);
+    const out: Record<string, number> = {};
+    for (const row of rows) out[row.date] = Number(row.n);
+    return out;
+  },
   async byDate(date: string): Promise<BookingRow[]> {
     return q<BookingRow>(`
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
