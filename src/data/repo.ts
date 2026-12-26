@@ -735,7 +735,9 @@ export const statsRepo = {
     const waiting = rows.filter((b) => ['arrived', 'in_room'].includes(b.status));
     const visits = await visitsRepo.inRange(date, date);
     const revenue = visits.reduce((sum, v) => sum + Number(v.price ?? 0), 0);
-    return { all: rows.length, arrived: arrived.length, waiting: waiting.length, revenue, visits: visits.length, bookings: rows };
+    const byStatus: Record<string, number> = {};
+    for (const row of rows) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
+    return { all: rows.length, arrived: arrived.length, waiting: waiting.length, revenue, visits: visits.length, bookings: rows, byStatus };
   },
 };
 

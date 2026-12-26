@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
-import type { BookingRow, LineItem, PatientRow, VisitType } from '../data/types';
+import { bookingsRepo, clinicRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
+import { STATUS_LABEL, type BookingRow, type Clinic, type LineItem, type Patient, type PatientRow, type VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
+import { PatientCardView } from '../ui/patient-card';
 import { ar, clock12, longDate, money, shortDate, toLatin } from '../lib/format';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
@@ -311,12 +312,17 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const canEditPrices = app?.canEditPrices ?? false;
   const [booking, setBooking] = useState<BookingRow | null>(null);
   const [items, setItems] = useState<LineItem[]>([]);
+  const [clinic, setClinic] = useState<Clinic | null>(null);
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
-    setBooking((await bookingsRepo.get(id)) ?? null);
+    const row = (await bookingsRepo.get(id)) ?? null;
+    setBooking(row);
     setItems(await itemsRepo.forBooking(id));
+    setClinic(await clinicRepo.get());
+    if (row) setPatient((await patientsRepo.get(row.patient_id)) ?? null);
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
@@ -334,38 +340,34 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
         }
       />
       <div className="screen">
-        <Card>
-          <div className="center">
-            <div style={{ width: 74, height: 74, borderRadius: '50%', background: 'var(--green-bg)', color: 'var(--green)', display: 'grid', placeItems: 'center', margin: '0 auto 10px' }}>
-              <Icon name="check" size={30} />
+        {/* نفس كارت المريضة بالظبط — هو اللي بيطبع وبيتمسح عند الاستقبال */}
+        {clinic && patient ? (
+          <Card>
+            <div className="center" style={{ marginBottom: 8 }}>
+              <div className="bold" style={{ fontSize: 18 }}>
+                {booking.status === 'pending' ? 'حجزك قيد التنفيذ' : 'تم تأكيد حجزك'}
+              </div>
+              <div className="muted small">امسحي الكارت عند الاستقبال</div>
             </div>
-            <div className="bold" style={{ fontSize: 19 }}>تم تأكيد حجزك</div>
-            <div className="muted small">امسحي الكارت عند الاستقبال</div>
-          </div>
+            <PatientCardView
+              clinic={clinic}
+              patient={patient}
+              next={{
+                visit_name: booking.visit_name,
+                date: booking.date,
+                time: booking.time,
+                ref: booking.ref,
+                status: STATUS_LABEL[booking.status],
+              }}
+            />
+          </Card>
+        ) : null}
 
-          <div style={{ border: '1px solid var(--line)', borderRadius: 20, margin: '14px 0', padding: 6 }}>
-            <QrImage text={booking.ref} size={190} />
-          </div>
-          <div className="center pass-code" dir="ltr">#{ar(booking.ref)}</div>
-
-          <div className="hr-dashed" />
-          <div className="kv"><span className="k">المريضة</span><span className="v">{booking.patient_name}</span></div>
-          <div className="kv"><span className="k">الزيارة</span><span className="v">{booking.visit_name}</span></div>
-          <div className="kv">
-            <span className="k">الموعد</span>
-            <span className="v" style={{ color: 'var(--rose)' }}>{longDate(booking.date)} · {clock12(booking.time)}</span>
-          </div>
-          {canMoney ? (
-            <>
-              <div className="hr-dashed" />
-              <PriceBlock price={booking.price} items={items} />
-            </>
-          ) : null}
-          <div className="row-between" style={{ marginTop: 10 }}>
-            <span className="muted tiny">حالة الحجز</span>
-            <StatusChip status={booking.status} />
-          </div>
-        </Card>
+        {canMoney ? (
+          <Card>
+            <PriceBlock price={booking.price} items={items} />
+          </Card>
+        ) : null}
 
         {!guest && session && session.role !== 'patient' ? (
           <div style={{ marginTop: 12 }}>

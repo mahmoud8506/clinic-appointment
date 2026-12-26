@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, formatPhone, patientsRepo, slotsRepo, usersRepo } from '../data/repo';
-import type { BookingRow, Patient } from '../data/types';
+import { STATUS_LABEL, type BookingRow, type Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
@@ -118,14 +118,25 @@ export function PortalPage() {
           {rows.length === 0 ? <Card className="center muted">لا توجد مواعيد بعد</Card> : null}
         </div>
 
-        <SectionTitle>كارت المريضة</SectionTitle>
-        <Card>
-          {patient ? <PatientCardView
-            clinic={clinic}
-            patient={patient}
-            next={next ? { visit_name: next.visit_name, date: next.date, time: next.time } : null}
-          /> : null}
-        </Card>
+        {/* الكارت للحجز الحالي بس — لما الزيارة تخلص بيختفي من صفحتها */}
+        {next ? (
+          <>
+            <SectionTitle>كارت الحجز</SectionTitle>
+            <Card>
+              {patient ? <PatientCardView
+                clinic={clinic}
+                patient={patient}
+                next={{
+                  visit_name: next.visit_name,
+                  date: next.date,
+                  time: next.time,
+                  ref: next.ref,
+                  status: STATUS_LABEL[next.status],
+                }}
+              /> : null}
+            </Card>
+          </>
+        ) : null}
 
         <div style={{ marginTop: 16 }}>
           <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>

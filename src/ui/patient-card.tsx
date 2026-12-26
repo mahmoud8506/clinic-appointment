@@ -10,6 +10,9 @@ export interface CardBooking {
   visit_name: string;
   date: string;
   time: string;
+  /** رقم الحجز — الكود على الكارت بيحمله، فالاستقبال بيمسحه ويسجل الحضور. */
+  ref?: string;
+  status?: string;
 }
 
 /** Print-quality size: 300 dpi at 90 × 128 mm. */
@@ -99,7 +102,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.fillText(`ملف ${ar(patient.file_no)}`, W / 2, 512);
 
   // QR of her identity, not of a single booking
-  const qr = await qrDataUrl(`patient:${patient.id}`);
+  const qr = await qrDataUrl(next?.ref ? next.ref : `patient:${patient.id}`);
   const qrImg = await loadImage(qr).catch(() => null);
   const qrSize = 460;
   const qrX = W / 2 - qrSize / 2;
@@ -116,7 +119,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   if (next) {
     ctx.fillStyle = '#fdf2f7';
     ctx.beginPath();
-    roundRect(ctx, 70, boxY, W - 140, 200, 32);
+    roundRect(ctx, 70, boxY, W - 140, next.status || next.ref ? 320 : 200, 32);
     ctx.fill();
   }
 
@@ -131,6 +134,16 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     ctx.fillStyle = rose;
     ctx.font = font(36, 700);
     ctx.fillText(`${longDate(next.date)} · ${clock12(next.time)}`, W / 2, boxY + 180);
+    if (next.status) {
+      ctx.fillStyle = plum;
+      ctx.font = font(30, 700);
+      ctx.fillText(next.status, W / 2, boxY + 236);
+    }
+    if (next.ref) {
+      ctx.fillStyle = muted;
+      ctx.font = font(30, 700);
+      ctx.fillText(`#${ar(next.ref)}`, W / 2, boxY + 290);
+    }
   } else {
     ctx.fillStyle = muted;
     ctx.font = font(36, 700);

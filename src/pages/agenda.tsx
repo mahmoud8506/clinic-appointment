@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, statsRepo } from '../data/repo';
-import type { BookingRow } from '../data/types';
+import { COUNTER_ORDER, STATUS_LABEL, type BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
@@ -10,7 +10,7 @@ import { ar, addDays, clock12, longDate, MONTHS, parseISO, shortDate, todayISO, 
 export function TodayPage() {
   const { canSeeMoney, session } = useApp();
   const [bookings, setBookings] = useState<BookingRow[]>([]);
-  const [stats, setStats] = useState({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0 });
+  const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; byStatus: Record<string, number> }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, byStatus: {} });
   const today = todayISO();
   const [date, setDate] = useState(today);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
@@ -45,7 +45,7 @@ export function TodayPage() {
         backTo="/dashboard"
         actions={<><button className="icon-btn plain" onClick={() => navigate('/scan')} aria-label="مسح الكود"><Icon name="scan" size={18} /></button><button className="icon-btn plain" onClick={() => navigate('/queue')} aria-label="قائمة الانتظار"><Icon name="qr" size={18} /></button><HeaderActions /></>}
       />
-      <div className="screen">
+      <div className="screen fab-space">
         <div className="row-between" style={{ marginBottom: 10 }}>
           <div className="row" style={{ gap: 6 }}>
             <button className="icon-btn plain" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي">
@@ -83,8 +83,9 @@ export function TodayPage() {
 
         <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
           <Stat value={ar(stats.all)} label="الكل" />
-          <Stat value={ar(stats.arrived)} label="حضروا" />
-          <Stat value={ar(stats.waiting)} label="قيد الانتظار" />
+          {COUNTER_ORDER.filter((status) => (stats.byStatus[status] ?? 0) > 0).map((status) => (
+            <Stat key={status} value={ar(stats.byStatus[status] ?? 0)} label={STATUS_LABEL[status]} />
+          ))}
         </div>
 
         <SectionTitle meta="اضغط الاسم لفتح الملف">{date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}</SectionTitle>
@@ -93,8 +94,8 @@ export function TodayPage() {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
             return (
               <Card key={booking.id} className="tight">
-                <div className="row" style={{ gap: 10 }}>
-                  <button className="grow" style={{ textAlign: 'start', minWidth: 0 }} onClick={() => navigate(`/patient/${booking.patient_id}`)}>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <button style={{ textAlign: 'start', minWidth: 0, width: '100%' }} onClick={() => navigate(`/patient/${booking.patient_id}`)}>
                     <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                       <span className="bold" style={{ fontSize: 15.5 }}>{booking.patient_name}</span>
                       <RefBadge value={booking.ref} />
@@ -107,12 +108,8 @@ export function TodayPage() {
                       ) : null}
                     </div>
                   </button>
-                  {arrived ? (
-                    <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--green-bg)', color: 'var(--green)', display: 'grid', placeItems: 'center', flex: '0 0 auto' }}>
-                      <Icon name="check" size={16} />
-                    </span>
-                  ) : (
-                    <Button variant="primary" className="btn-sm" onClick={() => arrive(booking.id)}>تأكيد حضور</Button>
+                  {arrived ? null : (
+                    <Button variant="primary" block className="btn-sm" onClick={() => arrive(booking.id)}>تأكيد حضور</Button>
                   )}
                 </div>
               </Card>
@@ -121,7 +118,7 @@ export function TodayPage() {
           {bookings.length === 0 ? <Card className="center muted">{date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم'}</Card> : null}
         </div>
 
-        <div style={{ height: 84 }} />
+
 
         <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
           <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />

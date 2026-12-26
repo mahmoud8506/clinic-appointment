@@ -106,9 +106,9 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
 
   // Today's agenda
   const todayBookings: Array<[number, number, string, string, string, number | null]> = [
-    [2, 1, '11:00', 'confirmed', '', null],
+    [2, 1, '11:00', 'booked', '', null],
     [3, 3, '11:30', 'arrived', 'سونار رباعي الأبعاد', 2],
-    [4, 1, '12:00', 'confirmed', '', null],
+    [4, 1, '12:00', 'booked', '', null],
     [5, 1, '12:30', 'arrived', '', 3],
     [6, 2, '12:30', 'no_show', '', null],
     [1, 2, '13:30', 'arrived', 'متابعة حمل — الأسبوع ٢٤', 1],
@@ -133,7 +133,7 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
   for (let i = 1; i <= 4; i += 1) {
     const date = addDays(today, i);
     await db.run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
-      VALUES (?, ?, ?, 1, ?, ?, 'confirmed', '', (SELECT price FROM visit_types WHERE id = ?), 'patient', ?)`,
+      VALUES (?, ?, ?, 1, ?, ?, 'booked', '', (SELECT price FROM visit_types WHERE id = ?), 'patient', ?)`,
       [demoRef('10:00', date, i), ((i * 2) % 8) + 1, ((i % 3) + 1), date, '10:00', ((i % 3) + 1), now]);
     refCounter += 1;
   }
