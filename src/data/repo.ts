@@ -407,6 +407,42 @@ export const bookingsRepo = {
     }
     await auditRepo.add('system', 'إنهاء زيارة', 'booking', String(id), `${booking.patient_name} · ${total}`);
   },
+  /** Move a booking to another day/time. The reference and the identity stay. */
+  async reschedule(id: number, date: string, time: string, actor = 'staff'): Promise<void> {
+    const booking = await bookingsRepo.get(id);
+    if (!booking) throw new Error('الحجز غير موجود');
+    const capacity = (await clinicRepo.get()).slot_capacity;
+    const taken = await q<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND time = ? AND status != 'cancelled' AND id != ?",
+      [date, time, id]);
+    if (Number(taken[0]?.n ?? 0) >= capacity) throw new Error('هذا الموعد اكتمل، اختر وقتاً آخر');
+    await run('UPDATE bookings SET date = ?, time = ? WHERE id = ?', [date, time, id]);
+    await auditRepo.add(actor, 'تأجيل الموعد', 'booking', String(id),
+      `${booking.patient_name} · ${booking.date} ${booking.time} ← ${date} ${time}`);
+  },
+  /** Bookings still «قيد التنفيذ» an hour after they were made. */
+  async stalePending(minutes = 60): Promise<BookingRow[]> {
+    return q<BookingRow>(`
+      SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
+      FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
+      WHERE b.status = 'pending'
+        AND datetime(b.created_at) <= datetime('now', ?)
+      ORDER BY b.created_at`, [`-${minutes} minutes`]);
+  },
+  /** Raise one bell alert per stale booking, never twice. */
+  async alertStalePending(minutes = 60): Promise<number> {
+    const rows = await bookingsRepo.stalePending(minutes);
+    let raised = 0;
+    for (const row of rows) {
+      const seen = await q<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM notifications WHERE kind = 'unconfirmed' AND body LIKE ?", [`%${row.ref}%`]);
+      if (Number(seen[0]?.n ?? 0)) continue;
+      await notificationsRepo.add('unconfirmed', `حجز لسه قيد التنفيذ: ${row.patient_name}`,
+        `${row.ref} · ${row.visit_name} · ${row.date} ${row.time} — ابعت تأكيد الواتساب`);
+      raised += 1;
+    }
+    return raised;
+  },
   async markNoShow(id: number): Promise<void> {
     await run("UPDATE bookings SET status = 'no_show' WHERE id = ?", [id]);
   },

@@ -19,6 +19,7 @@ export type PageId =
   | 'team'
   | 'settings'
   | 'permissions'
+  | 'scan'
   | 'prices';
 
 export interface PageDef {
@@ -39,6 +40,7 @@ export const PAGES: PageDef[] = [
   { id: 'team', label: 'حسابات الفريق' },
   { id: 'settings', label: 'الإعدادات' },
   { id: 'permissions', label: 'الصلاحيات' },
+  { id: 'scan', label: 'مسح كود الكارت' },
   { id: 'prices', label: 'الأسعار والبنود', note: 'سعر كل نوع زيارة، وإضافة أو تعديل بند على الحجز' },
 ];
 
@@ -78,6 +80,7 @@ export const DEFAULT_PERMS: Record<PermRole, Record<PageId, Perm>> = {
     team: { view: 0, hide: 1, add: 0, edit: 0 },
     settings: { view: 0, hide: 1, add: 0, edit: 0 },
     permissions: { view: 0, hide: 1, add: 0, edit: 0 },
+    scan: { view: 1, hide: 0, add: 1, edit: 0 },
     prices: { view: 0, hide: 1, add: 0, edit: 0 },
   },
 };
@@ -104,6 +107,8 @@ export function pageOfRoute(head: string): PageId {
       return 'revenue';
     case 'permissions':
       return 'permissions';
+    case 'scan':
+      return 'scan';
     case 'settings':
     case 'settings-hours':
     case 'settings-clinic':

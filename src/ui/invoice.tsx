@@ -41,10 +41,12 @@ export function InvoiceSheet({
             <span className="v" style={{ color: 'var(--plum)' }}>+ {money(item.amount)}</span>
           </div>
         ))}
-        <div className="kv" style={{ borderTop: '1px dashed var(--line)', paddingTop: 8 }}>
-          <span className="k bold">الإجمالي</span>
-          <span className="v bold" style={{ color: 'var(--rose)', fontSize: 18 }}>{money(totalOf(base, items))}</span>
-        </div>
+        {base > 0 || items.length ? (
+          <div className="kv" style={{ borderTop: '1px dashed var(--line)', paddingTop: 8 }}>
+            <span className="k bold">الإجمالي</span>
+            <span className="v bold" style={{ color: 'var(--rose)', fontSize: 18 }}>{money(totalOf(base, items))}</span>
+          </div>
+        ) : null}
         <div className="muted tiny center">الإجمالي ده هو اللي محسوب في إيراد اليوم.</div>
       </div>
     </Sheet>

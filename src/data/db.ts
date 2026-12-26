@@ -44,8 +44,12 @@ export function databaseFile(): Uint8Array | null {
 /** Replaces the whole local file with an imported backup. */
 export async function replaceDatabaseFile(bytes: Uint8Array): Promise<void> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('clinic-appointment', 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('files');
+    const req = indexedDB.open('clinic-appointment', 2);
+    req.onupgradeneeded = () => {
+      const opened = req.result;
+      if (!opened.objectStoreNames.contains('files')) opened.createObjectStore('files');
+      if (!opened.objectStoreNames.contains('backups')) opened.createObjectStore('backups');
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });

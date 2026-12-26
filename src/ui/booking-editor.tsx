@@ -59,10 +59,12 @@ export function PriceBlock({
           </span>
         </div>
       ))}
-      <div className="kv" style={{ borderTop: '1px dashed var(--line)', marginTop: 4, paddingTop: 8 }}>
-        <span className="k bold">الإجمالي</span>
-        <span className="v bold" style={{ color: 'var(--rose)', fontSize: 17 }}>{money(totalOf(price, items))}</span>
-      </div>
+      {(price !== null && price !== undefined) || items.length ? (
+        <div className="kv" style={{ borderTop: '1px dashed var(--line)', marginTop: 4, paddingTop: 8 }}>
+          <span className="k bold">الإجمالي</span>
+          <span className="v bold" style={{ color: 'var(--rose)', fontSize: 17 }}>{money(totalOf(price, items))}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

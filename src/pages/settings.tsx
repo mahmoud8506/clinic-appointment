@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { auditRepo, clinicRepo, hoursRepo } from '../data/repo';
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
+import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
 import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, Stepper, useToast } from '../ui/components';
@@ -213,7 +214,11 @@ export function BookingSettingsPage() {
 
 export function BackupPage() {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [copies, setCopies] = useState<Array<{ id: string; at: string; size: number }>>([]);
   const toast = useToast();
+
+  const loadCopies = useCallback(async () => setCopies(await backupsRepo.list()), []);
+  useEffect(() => { loadCopies(); }, [loadCopies]);
 
   return (
     <div>
@@ -240,6 +245,46 @@ export function BackupPage() {
               toast('تمت الاستعادة، جارٍ إعادة التشغيل');
               setTimeout(() => location.reload(), 800);
             }} />
+          </div>
+        </Card>
+
+        <SectionTitle meta="زي الواتس: نسخة كل يوم تلقائي، وتقدر تعمل نسخة دلوقتي">نسخ محفوظة جوه التطبيق</SectionTitle>
+        <Card>
+          <Button block onClick={async () => {
+            const file = databaseFile();
+            if (!file) { toast('لا توجد بيانات'); return; }
+            await backupsRepo.save(file);
+            await loadCopies();
+            toast('تم عمل نسخة');
+          }}><Icon name="download" size={16} />النسخ الآن</Button>
+          <div className="muted tiny" style={{ marginTop: 8 }}>
+            بيتحفظ آخر ٥ نسخ، والأقدم بيتشال لوحده. النسخة اليومية بتتعمل أول ما تفتح التطبيق في اليوم.
+          </div>
+          <div className="stack" style={{ marginTop: 10 }}>
+            {copies.map((copy) => (
+              <div key={copy.id} className="row-between" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+                <div>
+                  <div className="bold small">{longDate(copy.at.slice(0, 10))}</div>
+                  <div className="muted tiny">{ar(Math.max(1, Math.round(copy.size / 1024)))} كيلوبايت</div>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <button className="btn-plain" onClick={async () => {
+                    const bytes = await backupsRepo.get(copy.id);
+                    if (!bytes) { toast('النسخة مش موجودة'); return; }
+                    downloadFile(`clinic-backup-${copy.at.slice(0, 10)}.db`, bytes, 'application/octet-stream');
+                    toast('تم تنزيل النسخة');
+                  }}>تنزيل</button>
+                  <button className="btn-plain" onClick={async () => {
+                    const bytes = await backupsRepo.get(copy.id);
+                    if (!bytes) { toast('النسخة مش موجودة'); return; }
+                    await replaceDatabaseFile(bytes);
+                    toast('تمت الاستعادة، جارٍ إعادة التشغيل');
+                    setTimeout(() => location.reload(), 800);
+                  }}>استعادة</button>
+                </div>
+              </div>
+            ))}
+            {copies.length === 0 ? <div className="muted small center">لا توجد نسخ بعد</div> : null}
           </div>
         </Card>
 

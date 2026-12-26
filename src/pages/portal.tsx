@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, formatPhone, patientsRepo, usersRepo } from '../data/repo';
+import { bookingsRepo, formatPhone, patientsRepo, slotsRepo, usersRepo } from '../data/repo';
 import type { BookingRow, Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { PatientCardView } from '../ui/patient-card';
-import { ar, clock12, longDate, countAr } from '../lib/format';
+import { ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate, todayISO } from '../lib/format';
 
 export function PortalPage() {
   const { session, clinic } = useApp();
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [reminder, setReminder] = useState('');
+  const [moveOpen, setMoveOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const toast = useToast();
 
@@ -25,6 +27,26 @@ export function PortalPage() {
 
   const upcoming = rows.filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
   const next = upcoming[0];
+  const today = todayISO();
+
+  // تنبيه قبل الموعد بساعتين — بيظهر والتطبيق مفتوح، وبيبعت إشعار لو المتصفح سامح.
+  useEffect(() => {
+    if (!next || next.date !== today) { setReminder(''); return; }
+    const left = minutesOf(next.time) - minutesOf(nowClock());
+    if (left <= 0 || left > 120) { setReminder(''); return; }
+    const line = `موعدك ${clock12(next.time)} — فاضل ${ar(left)} دقيقة`;
+    setReminder(line);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('تذكير بموعدك', { body: line });
+    }
+  }, [next?.id, next?.time, next?.date, today]);
+
+  async function arrived() {
+    if (!next) return;
+    const number = await bookingsRepo.arrive(next.id);
+    toast(`تم تسجيل حضورك · دورك ${ar(number)}`);
+    await load();
+  }
 
   return (
     <div>
@@ -46,7 +68,21 @@ export function PortalPage() {
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{next.visit_name}</div>
             <div style={{ opacity: 0.92, marginBottom: 14 }}>{longDate(next.date)} · {clock12(next.time)}</div>
+            {next.queue_no ? <div style={{ marginBottom: 10, fontWeight: 800 }}>دورك {ar(next.queue_no)}</div> : null}
             <Button variant="ghost" block onClick={() => navigate(`/pass/${next.id}`)}>كارت الحجز</Button>
+            {next.date === today && !next.queue_no ? (
+              <div style={{ marginTop: 8 }}>
+                <Button block onClick={arrived}>وصلت العيادة</Button>
+              </div>
+            ) : null}
+            <div className="row" style={{ gap: 8, marginTop: 8 }}>
+              <Button variant="ghost" block className="btn-sm" onClick={() => setMoveOpen(true)}>تأجيل الموعد</Button>
+              <Button variant="ghost" block className="btn-sm" onClick={async () => {
+                await bookingsRepo.cancel(next.id);
+                toast('تم إلغاء الموعد');
+                await load();
+              }}>إلغاء</Button>
+            </div>
           </div>
         ) : (
           <Card className="center">
@@ -54,6 +90,13 @@ export function PortalPage() {
             <div className="muted small">احجزي موعدك من الزر تحت</div>
           </Card>
         )}
+
+        {reminder ? (
+          <div className="notice" style={{ marginTop: 12 }}>
+            <Icon name="bell" size={16} />
+            {reminder} — التذكير متظبط.
+          </div>
+        ) : null}
 
         <div style={{ marginTop: 14 }}>
           <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد جديد</Button>
@@ -103,9 +146,67 @@ export function PortalPage() {
         </div>
       </div>
 
+      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تأجيل الموعد">
+        {next ? <MoveBooking booking={next} onDone={async () => { setMoveOpen(false); await load(); }} /> : null}
+      </Sheet>
+
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="تغيير كلمة السر">
         <ChangePassword onSaved={() => { setPasswordOpen(false); toast('تم تغيير كلمة السر'); }} />
       </Sheet>
+    </div>
+  );
+}
+
+/** تأجيل الموعد: نفس رقم الحجز، يوم ووقت جديدين من المواعيد المتاحة. */
+function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => Promise<void> }) {
+  const [days, setDays] = useState<Array<{ date: string; free: number; total: number }>>([]);
+  const [date, setDate] = useState('');
+  const [slots, setSlots] = useState<Array<{ time: string; full: boolean }>>([]);
+  const [time, setTime] = useState('');
+  const [error, setError] = useState('');
+  const toast = useToast();
+
+  useEffect(() => {
+    slotsRepo.nextOpenDays(5, booking.visit_type_id).then((list) => { setDays(list); setDate(list[0]?.date ?? ''); });
+  }, [booking.visit_type_id]);
+  useEffect(() => {
+    if (!date) return;
+    slotsRepo.forDate(date, booking.visit_type_id).then((result) => {
+      setSlots(result.slots);
+      setTime(result.slots.find((slot) => !slot.full)?.time ?? '');
+    });
+  }, [date, booking.visit_type_id]);
+
+  return (
+    <div className="stack">
+      <div className="wrap">
+        {days.map((day) => (
+          <button key={day.date} className={`seg-item ${date === day.date ? 'active' : ''}`} onClick={() => setDate(day.date)}>
+            {shortDate(day.date)}
+          </button>
+        ))}
+      </div>
+      <div className="wrap">
+        {slots.map((slot) => (
+          <button
+            key={slot.time}
+            className={`slot ${time === slot.time ? 'active' : ''} ${slot.full ? 'blocked' : ''}`}
+            disabled={slot.full}
+            onClick={() => setTime(slot.time)}
+          >
+            {clock12(slot.time)}
+          </button>
+        ))}
+      </div>
+      {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+      <Button block disabled={!date || !time} onClick={async () => {
+        setError('');
+        try {
+          await bookingsRepo.reschedule(booking.id, date, time, 'patient');
+          toast('تم تأجيل الموعد');
+          await onDone();
+        } catch (err) { setError((err as Error).message); }
+      }}>تأكيد التأجيل</Button>
     </div>
   );
 }

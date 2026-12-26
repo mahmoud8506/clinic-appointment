@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { openDatabase } from './data/db';
-import { clinicRepo, notificationsRepo, permissionsRepo } from './data/repo';
+import { bookingsRepo, clinicRepo, notificationsRepo, permissionsRepo } from './data/repo';
+import { databaseFile } from './data/db';
+import { backupsRepo } from './data/backups';
 import { clearSession, currentSession, type Session } from './auth';
 import { navigate, segments, useRoute } from './router';
 import { Sheet, ToastProvider, useToast } from './ui/components';
@@ -18,6 +20,7 @@ import { DoctorsPage, TeamPage } from './pages/team';
 import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage } from './pages/settings';
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
+import { ScanPage } from './pages/scan';
 import { PermissionsPage } from './pages/permissions';
 
 export interface AppState {
@@ -129,6 +132,7 @@ function renderRoute(route: string): ReactNode {
     case 'revenue': return <RevenuePage />;
     case 'portal': return <PortalPage />;
     case 'permissions': return <PermissionsPage />;
+    case 'scan': return <ScanPage />;
     default: return <DashboardPage />;
   }
 }
@@ -187,6 +191,21 @@ export function App() {
     if (!session) { setPerms(null); return; }
     refreshPermissions();
   }, [session?.userId, refreshPermissions]);
+
+  // نسخة يومية تلقائية جوه التطبيق، زي الواتس.
+  useEffect(() => {
+    const file = databaseFile();
+    if (file) backupsRepo.saveDaily(file).catch(() => undefined);
+  }, []);
+
+  // حجز فاضل «قيد التنفيذ» أكتر من ساعة → تنبيه للسكرتيرة في الجرس.
+  useEffect(() => {
+    if (!session || session.role === 'patient') return;
+    const run = () => { bookingsRepo.alertStalePending(60).catch(() => undefined); };
+    run();
+    const timer = window.setInterval(run, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [session?.userId, session?.role]);
 
   const effectivePerms: Record<PageId, Perm> | null = session ? (perms ?? DEFAULT_PERMS[permRole]) : null;
 

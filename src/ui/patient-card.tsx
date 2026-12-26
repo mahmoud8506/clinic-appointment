@@ -75,12 +75,11 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.textAlign = 'center';
   ctx.direction = 'rtl';
   ctx.font = font(46, 700);
-  ctx.fillText(clinic.name || 'عيادة', W / 2, 226);
+  drawFitted(ctx, clinic.name || 'عيادة', W / 2, 214, W - 120, 46, 700);
   const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
   if (doctorLine) {
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.font = font(32, 600);
-    ctx.fillText(doctorLine, W / 2, 280);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    drawWrapped(ctx, doctorLine, W / 2, 266, W - 140, 32, 36);
     ctx.fillStyle = '#ffffff';
   }
 
@@ -141,8 +140,8 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   // footer
   ctx.fillStyle = muted;
   ctx.font = font(28);
-  if (clinic.phone) ctx.fillText(formatPhone(clinic.phone), W / 2, H - 96);
-  if (clinic.address) ctx.fillText(clinic.address, W / 2, H - 44);
+  if (clinic.address) drawFitted(ctx, clinic.address, W / 2, H - 96, W - 120, 28, 400);
+  if (clinic.phone) drawFitted(ctx, formatPhone(clinic.phone), W / 2, H - 48, W - 120, 28, 400);
 
   return canvas;
 }
@@ -158,6 +157,40 @@ function drawInitial(ctx: CanvasRenderingContext2D, clinic: Clinic, x: number, y
   ctx.font = `800 ${Math.round(size * 0.5)}px "Cairo", "Tajawal", system-ui, sans-serif`;
   const letter = (clinic.name || 'ع').trim().charAt(0);
   ctx.fillText(letter, x + size / 2, y + size * 0.68);
+}
+
+/** Draws text that always fits the card width: it shrinks instead of being cut. */
+function drawFitted(
+  ctx: CanvasRenderingContext2D, text: string, cx: number, y: number,
+  maxWidth: number, size: number, weight: number,
+) {
+  let px = size;
+  for (let i = 0; i < 14; i += 1) {
+    ctx.font = `700 ${px}px "Cairo", "Tajawal", system-ui, sans-serif`;
+    if (ctx.measureText(text).width <= maxWidth || px <= 20) break;
+    px -= 2;
+  }
+  ctx.fillText(text, cx, y);
+}
+
+/** Wraps a line over at most two rows, shrinking to fit each row. */
+function drawWrapped(
+  ctx: CanvasRenderingContext2D, text: string, cx: number, y: number,
+  maxWidth: number, size: number, lineHeight: number,
+) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+  ctx.font = `700 ${size}px "Cairo", "Tajawal", system-ui, sans-serif`;
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (ctx.measureText(next).width <= maxWidth) current = next;
+    else { if (current) lines.push(current); current = word; }
+  }
+  if (current) lines.push(current);
+  lines.slice(0, 2).forEach((line, index) => {
+    drawFitted(ctx, line, cx, y + index * lineHeight, maxWidth, size, 600);
+  });
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

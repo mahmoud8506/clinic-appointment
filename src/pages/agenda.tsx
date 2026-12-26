@@ -122,6 +122,7 @@ export function TodayPage() {
         </div>
 
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
+          <Button variant="ghost" block onClick={() => navigate('/scan')}><Icon name="scan" size={16} />مسح الكود</Button>
           <Button variant="ghost" block onClick={() => navigate('/queue')}><Icon name="qr" size={16} />قائمة الانتظار</Button>
           <Button block onClick={() => navigate('/booking')}><Icon name="plus" size={16} />حجز موعد</Button>
         </div>

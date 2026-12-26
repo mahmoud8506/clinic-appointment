@@ -313,7 +313,7 @@ export function PatientFilePage({ id }: { id: number }) {
                     <button className="grow" style={{ textAlign: 'start' }} onClick={() => navigate(`/pass/${booking.id}`)}>
                       <div className="bold">{booking.visit_name}</div>
                       <div className="muted small">{longDate(booking.date)} · {clock12(booking.time)}</div>
-                      {canSeeMoney ? (
+                      {canSeeMoney && (booking.price !== null || (extras[booking.id] ?? 0) > 0) ? (
                         <div className="muted small">
                           الإجمالي {money(totalOf(booking.price, [{ id: 0, label: '', amount: extras[booking.id] ?? 0 }]))}
                           {(extras[booking.id] ?? 0) > 0 ? ` · منها خدمات ${money(extras[booking.id])}` : ''}
