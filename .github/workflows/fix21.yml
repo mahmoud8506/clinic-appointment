@@ -1,0 +1,23 @@
+name: fix21
+on:
+  push:
+    paths:
+      - '.github/workflows/fix21.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICMA3MGsCA3AyMS5weQCVVMtO20AU3c9X3EbQ8YCxMWyqEKdCrVhWSO0SqRh7HCzsmWhmUoOirNqiCnb9gy4qFlXFGrHjK+Jtv6QzfiROQmm7Suae+zz3XCfZkAsF8kIidAA+YClCN01O3JiLLFCOkhhJbedDyqwDGygLeZSwgY9HKt56gYkjaBBZBAUsPOXCZKDnZcp4xEKVcAaM569SHp5ZpAtSCR0MY4xOaTqkpT/G7sYG7IvgJAkh5COmZBc8+HX5FR5+FJ+LL9O76S3on5vpz+ntw70NO0vg9Ka4NPbdLW+7gb5Did5M74qrKsrzNhvwWwNXwdcP9w5suGi587KZfWGxLrBRdkKFDZzRZgobVM7nj5jm80cWsIvm1RobASQxWAx83wePgKBqJJhJurcA7cwgXWIO9X3YhefPgUFPh2/PnI7XxoHukkxgbazbmBybkEcw05UBJwhp1pFOKp1yRqvaHoFnOm9XB4NRhEPPE2XhSglQL3g9wrC+HEdKjUithWEahLQ221AveRMag0dQoySc48fklItEUUsShA4bOQ6DAZWuWU2QakGeY6QaRR4+oUjE0+h9Uunbh079bwyB7iM0gvR2bEg5G7wOFIUJxIJngB2nJX+81zEstRIleiUVQSapmk08d7H/VspudPXHmiVPNJW0qqQ7wHUI1tfUbmJxUxVFUJc3nrEOi3DNRUZVYJjovaWlvt8lKqVgrP64konguXRSygbqVAumfUDHk37xsfi0YCuuem47Vb+DGM2fLNNcVKuQVsLKkeOW0Rz37F1XXsKvMfm39jSTqlZuQ8jjmi9nWFD8ShxBqwowgA0NCeUaS+ZZkFGj5l6UfNCCCKR8oy1+JxspGnX64zBNWBI6xm3Sc7VTH5dU/kecoz8xmUXgJbSM0IUjfIRnOZfmNy4E/Nn8qwMZj2qg6l85UH14Tx6wImiov3maSn6m9fcbhyzax2cGAAA='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Patient page: Arabic plural for the appointment count and no clinic-name placeholder"
+          git push
