@@ -80,9 +80,6 @@ export function DashboardPage() {
           {recent.length === 0 ? <Card className="center muted">لا توجد حجوزات بعد</Card> : null}
         </div>
         <div style={{ height: 12 }} />
-        <button className="btn btn-ghost btn-block" onClick={openBell}>
-          <Icon name="bell" size={18} /> التنبيهات
-        </button>
       </div>
     </div>
   );
