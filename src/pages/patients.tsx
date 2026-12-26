@@ -158,7 +158,7 @@ export function PatientFilePage({ id }: { id: number }) {
     setVisits(await visitsRepo.forPatient(id));
     const rows = await bookingsRepo.forPatient(id);
     setBookings(rows);
-    const open = rows.filter((row) => ['booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
+    const open = rows.filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
     setExtras(await itemsRepo.totalsForBookings(open.map((row) => row.id)));
     const log: Record<number, string> = {};
     for (const row of open) {
@@ -176,7 +176,7 @@ export function PatientFilePage({ id }: { id: number }) {
     return <div className="screen"><Header title="ملف المريضة" onBack actions={<HeaderActions />} /><Card className="center muted">جارٍ التحميل…</Card></div>;
   }
 
-  const upcoming = bookings.filter((booking) => ['booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status));
+  const upcoming = bookings.filter((booking) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status));
   const age = ageOf(patient.birth_year);
 
   async function sendCredentials() {
@@ -263,7 +263,7 @@ export function PatientFilePage({ id }: { id: number }) {
             </div>
             {account ? (
               <>
-                <div className="kv"><span className="k">اسم المستخدم</span><span className="v">{formatPhone(account.username)}</span></div>
+                <div className="kv"><span className="k">اسم المستخدم</span><span className="v" dir="ltr">{account.username}</span></div>
                 <div className="kv"><span className="k">كلمة المرور</span><span className="v">{showPassword ? account.password : '••••••'}</span></div>
                 <div className="row" style={{ gap: 8, marginTop: 8 }}>
                   <Button variant="ghost" block className="btn-sm" onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'إخفاء' : 'إظهار'}</Button>

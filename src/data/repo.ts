@@ -183,14 +183,14 @@ async function nextFileNo(): Promise<string> {
 
 export const patientsRepo = {
   async list(options: { search?: string; filter?: 'all' | 'upcoming' | 'none' } = {}): Promise<PatientRow[]> {
-    const search = (options.search ?? '').trim();
+    const search = toLatin((options.search ?? '').trim());
     const like = `%${search}%`;
     const filter = options.filter ?? 'all';
     const rows = await q<PatientRow>(`
       SELECT p.*,
         (SELECT COUNT(*) FROM visits v WHERE v.patient_id = p.id) AS visits_count,
-        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
-        (SELECT b.status FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('booked','confirmed','arrived','in_room') AND b.date >= date('now') ORDER BY b.date LIMIT 1) AS next_status,
+        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
+        (SELECT b.status FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now') ORDER BY b.date LIMIT 1) AS next_status,
         (SELECT MAX(b.date) FROM bookings b WHERE b.patient_id = p.id) AS last_date,
         (SELECT COALESCE(SUM(v.price), 0) FROM visits v WHERE v.patient_id = p.id) AS total_revenue
       FROM patients p
@@ -205,7 +205,7 @@ export const patientsRepo = {
     const rows = await q<PatientRow>(`
       SELECT p.*,
         (SELECT COUNT(*) FROM visits v WHERE v.patient_id = p.id) AS visits_count,
-        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
+        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
         NULL AS next_status,
         (SELECT MAX(b.date) FROM bookings b WHERE b.patient_id = p.id) AS last_date,
         (SELECT COALESCE(SUM(v.price), 0) FROM visits v WHERE v.patient_id = p.id) AS total_revenue
@@ -243,7 +243,9 @@ export const patientsRepo = {
 
 export const usersRepo = {
   async byUsername(username: string): Promise<User | undefined> {
-    const rows = await q<User>('SELECT * FROM users WHERE username = ? AND is_active = 1', [username.replace(/\s/g, '')]);
+    // The login accepts the same digits he was given: Arabic-Indic or Latin.
+    const key = toLatin(username).replace(/\s/g, '');
+    const rows = await q<User>('SELECT * FROM users WHERE username = ? AND is_active = 1', [key]);
     return rows[0];
   },
   async byId(id: number): Promise<User | undefined> {
@@ -259,7 +261,7 @@ export const usersRepo = {
   },
   async create(input: { role: User['role']; name: string; username: string; password: string; patient_id?: number | null }): Promise<number> {
     await run('INSERT INTO users (role, username, password, pass_hash, name, patient_id) VALUES (?, ?, ?, ?, ?, ?)',
-      [input.role, input.username.replace(/\s/g, ''), input.password, hashPassword(input.password), input.name, input.patient_id ?? null]);
+      [input.role, toLatin(input.username).replace(/\s/g, ''), input.password, hashPassword(input.password), input.name, input.patient_id ?? null]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     return Number(rows[0].id);
   },
@@ -368,6 +370,13 @@ export const bookingsRepo = {
   async confirm(id: number): Promise<void> {
     await run("UPDATE bookings SET status = 'confirmed' WHERE id = ? AND status = 'booked'", [id]);
   },
+  /** The WhatsApp confirmation went out: «قيد التنفيذ» becomes «محجوز». */
+  async markConfirmationSent(id: number, actor = 'staff'): Promise<void> {
+    const booking = await bookingsRepo.get(id);
+    if (!booking) return;
+    await run("UPDATE bookings SET status = 'booked' WHERE id = ? AND status = 'pending'", [id]);
+    await auditRepo.add(actor, 'إرسال تأكيد واتساب', 'booking', String(id), `${booking.patient_name} · ${booking.ref}`);
+  },
   /** Arrival assigns the next sequential queue number of that day. */
   async arrive(id: number): Promise<number> {
     const booking = await bookingsRepo.get(id);
@@ -472,7 +481,7 @@ async function insertBooking(input: {
     await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [ref, input.patient_id, input.visit_type_id, doctor?.id ?? null, input.date, input.time,
-        input.status ?? 'booked', input.notes ?? '', vt?.price ?? null, input.source ?? 'staff', stamp()]);
+        input.status ?? 'pending', input.notes ?? '', vt?.price ?? null, input.source ?? 'staff', stamp()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     const bookingId = Number(rows[0].id);
     await itemsRepo.syncServices(bookingId, input.visit_type_id);

@@ -1,6 +1,7 @@
 export type Role = 'doctor' | 'secretary' | 'patient';
 
 export type BookingStatus =
+  | 'pending'
   | 'booked'
   | 'confirmed'
   | 'arrived'
@@ -135,6 +136,7 @@ export interface PatientRow extends Patient {
 }
 
 export const STATUS_LABEL: Record<BookingStatus, string> = {
+  pending: 'قيد التنفيذ',
   booked: 'محجوز',
   confirmed: 'مؤكد',
   arrived: 'وصلت العيادة',
@@ -145,6 +147,7 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
 };
 
 export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'muted'> = {
+  pending: 'rose',
   booked: 'plum',
   confirmed: 'rose',
   arrived: 'green',

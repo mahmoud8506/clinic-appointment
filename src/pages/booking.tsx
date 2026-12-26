@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo } from '../data/repo';
-import type { BookingRow, LineItem, VisitType } from '../data/types';
+import { bookingsRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
+import type { BookingRow, LineItem, PatientRow, VisitType } from '../data/types';
 import { navigate } from '../router';
-import { Button, Card, Field, Header, QrImage, SectionTitle, useToast } from '../ui/components';
+import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
-import { ar, clock12, longDate, money, shortDate } from '../lib/format';
+import { ar, clock12, longDate, money, shortDate, toLatin } from '../lib/format';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
   const app = useAppOptional();
@@ -27,7 +28,30 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [hits, setHits] = useState<PatientRow[]>([]);
   const toast = useToast();
+
+  // Live search while typing: name, file number or mobile.
+  useEffect(() => {
+    const term = lookup.trim();
+    if (toLatin(term).length < 2) { setHits([]); return; }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      const rows = await patientsRepo.list({ search: term });
+      if (alive) setHits(rows.slice(0, 5));
+    }, 220);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [lookup]);
+
+  function pickPatient(row: PatientRow) {
+    setPatientId(row.id);
+    setPatientName(row.name);
+    setPatientPhone(row.phone);
+    setLookup('');
+    setHits([]);
+    setMiss(false);
+    toast('تم اختيار الملف');
+  }
 
   useEffect(() => {
     (async () => {
@@ -134,6 +158,24 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
                 <button className="icon-btn plain" onClick={find} aria-label="بحث"><Icon name="search" size={18} /></button>
               </span>
             </div>
+            {hits.length ? (
+              <Card className="tight" style={{ padding: 4, marginTop: 8 }}>
+                {hits.map((row) => (
+                  <button
+                    key={row.id}
+                    className="row-between"
+                    style={{ width: '100%', padding: '8px 6px', textAlign: 'start' }}
+                    onClick={() => pickPatient(row)}
+                  >
+                    <span>
+                      <span className="bold small" style={{ display: 'block' }}>{row.name}</span>
+                      <span className="muted tiny">ملف {ar(row.file_no)} · {formatPhone(row.phone)}</span>
+                    </span>
+                    <Icon name="forward" size={16} />
+                  </button>
+                ))}
+              </Card>
+            ) : null}
             {miss ? (
               <div className="notice" style={{ marginTop: 10 }}>
                 <Icon name="alert" size={16} />
@@ -270,6 +312,7 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const [booking, setBooking] = useState<BookingRow | null>(null);
   const [items, setItems] = useState<LineItem[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setBooking((await bookingsRepo.get(id)) ?? null);
@@ -318,7 +361,31 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
               <PriceBlock price={booking.price} items={items} />
             </>
           ) : null}
+          <div className="row-between" style={{ marginTop: 10 }}>
+            <span className="muted tiny">حالة الحجز</span>
+            <StatusChip status={booking.status} />
+          </div>
         </Card>
+
+        {!guest && session && session.role !== 'patient' ? (
+          <div style={{ marginTop: 12 }}>
+            <Button variant="soft" block onClick={async () => {
+              const template = app?.clinic?.whatsapp_template ?? '';
+              const message = whatsapp.bookingMessage(template, {
+                'الاسم': booking.patient_name,
+                'اليوم': longDate(booking.date),
+                'الوقت': clock12(booking.time),
+                'الرقم': ar(booking.ref),
+              });
+              window.open(whatsapp.link(booking.patient_phone, message), '_blank');
+              await bookingsRepo.markConfirmationSent(id, session.role);
+              await load();
+              toast('تم إرسال التأكيد — الحجز بقى محجوز');
+            }}>
+              <Icon name="whatsapp" size={16} />إرسال تأكيد واتساب
+            </Button>
+          </div>
+        ) : null}
 
         {canEditPrices && booking.status !== 'done' ? (
           <div style={{ marginTop: 12 }}>

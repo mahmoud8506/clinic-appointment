@@ -23,7 +23,7 @@ export function PortalPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const upcoming = rows.filter((row) => ['booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
+  const upcoming = rows.filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
   const next = upcoming[0];
 
   return (
