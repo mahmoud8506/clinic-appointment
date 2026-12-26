@@ -322,18 +322,36 @@ export const bookingsRepo = {
   },
 };
 
+/** One place to change the reference letter rule. */
+const REF_LETTERS = ['A', 'B', 'C', 'D'];
+
+/**
+ * The reference on the patient's card: letter, booking date as month+day with
+ * no separators, then the day's booking number. 26 December 2026, ninth booking
+ * of that day → A-1226-9. Older OBG-… references stay valid.
+ */
+async function nextRef(date: string): Promise<string> {
+  const d = parseISO(date);
+  const stampPart = `${d.getMonth() + 1}${d.getDate()}`;
+  const taken = await q<{ n: number }>("SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND status != 'cancelled'", [date]);
+  let counter = Number(taken[0]?.n ?? 0) + 1;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const letter = REF_LETTERS[(counter - 1) % REF_LETTERS.length];
+    const candidate = `${letter}-${stampPart}-${counter}`;
+    const exists = await q<{ n: number }>('SELECT COUNT(*) AS n FROM bookings WHERE ref = ?', [candidate]);
+    if (!Number(exists[0].n)) return candidate;
+    counter += 1;
+  }
+  return `A-${stampPart}-${counter}`;
+}
+
 async function insertBooking(input: {
   patient_id: number; visit_type_id: number; date: string; time: string;
   notes?: string; source?: string; status?: BookingStatus;
 }): Promise<number> {
   {
     const vt = await visitTypesRepo.get(input.visit_type_id);
-    let ref = '';
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const candidate = `OBG-${Math.floor(1000 + Math.random() * 9000)}`;
-      const exists = await q<{ n: number }>('SELECT COUNT(*) AS n FROM bookings WHERE ref = ?', [candidate]);
-      if (!Number(exists[0].n)) { ref = candidate; break; }
-    }
+    const ref = await nextRef(input.date);
     const doctor = (await doctorsRepo.list())[0];
     await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
