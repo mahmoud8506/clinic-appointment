@@ -47,10 +47,12 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, band);
 
-  // logo, or the clinic initial when no logo is set
+  // logo on the right edge, the clinic and doctor names in their own column beside it
   const logoSize = 150;
-  const logoX = W / 2 - logoSize / 2;
-  const logoY = 40;
+  const logoX = W - 70 - logoSize;
+  const logoY = 75;
+  const textRight = logoX - 44;
+  const textWidth = textRight - 70;
   ctx.save();
   if (clinic.logo) {
     const img = await loadImage(clinic.logo).catch(() => null);
@@ -72,16 +74,16 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   }
 
   ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
   ctx.direction = 'rtl';
-  ctx.font = font(46, 700);
-  drawWrapped(ctx, clinic.name || 'عيادة', W / 2, 196, W - 140, 46, 52);
+  ctx.textAlign = 'right';
+  drawWrapped(ctx, clinic.name || 'عيادة', textRight, 150, textWidth, 46, 54);
   const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
   if (doctorLine) {
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    drawWrapped(ctx, doctorLine, W / 2, 292, W - 140, 32, 36);
+    drawWrapped(ctx, doctorLine, textRight, 262, textWidth, 32, 38);
     ctx.fillStyle = '#ffffff';
   }
+  ctx.textAlign = 'center';
 
   // body
   ctx.fillStyle = muted;
@@ -195,6 +197,7 @@ function drawWrapped(
   lines.slice(0, 2).forEach((line, index) => {
     drawFitted(ctx, line, cx, y + index * lineHeight, maxWidth, size, 600);
   });
+  ctx.textAlign = 'center';
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
