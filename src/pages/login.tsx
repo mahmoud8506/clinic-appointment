@@ -93,6 +93,7 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
               {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
               <Button block onClick={patientLogin} disabled={busy || !phone || !patientPassword}>دخول</Button>
               <button className="btn-plain" onClick={() => setSignup(true)}>ليس لديك حساب؟ أنشئ حساباً</button>
+              <Button variant="ghost" block onClick={() => navigate('/guest')}><Icon name="plus" size={16} />احجزي من غير حساب</Button>
               <Card className="flat" style={{ background: '#fff9fb' }}>
                 <div className="row small muted" style={{ alignItems: 'flex-start' }}>
                   <Icon name="alert" size={16} />
@@ -108,6 +109,12 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
         <Icon name="lock" size={14} />
         الدخول محمي — بيانات المرضى سرية
       </div>
+      {clinic.address ? (
+        <div className="lock-note">
+          <Icon name="pin" size={14} />
+          {clinic.address}
+        </div>
+      ) : null}
       {clinic.phone ? <div className="lock-note">للتواصل: {clinic.phone}</div> : null}
 
       <SignupSheet

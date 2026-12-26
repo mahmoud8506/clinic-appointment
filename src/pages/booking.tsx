@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, patientsRepo, slotsRepo, visitTypesRepo } from '../data/repo';
+import { HeaderActions, useAppOptional } from '../App';
+import { bookingsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo } from '../data/repo';
 import type { BookingRow, VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { ar, clock12, longDate, shortDate } from '../lib/format';
 
-export function BookingPage() {
-  const { session } = useApp();
-  const isPatient = session.role === 'patient';
+export function BookingPage({ guest = false }: { guest?: boolean }) {
+  const app = useAppOptional();
+  const session = app?.session ?? null;
+  const isPatient = session?.role === 'patient';
   const [patientId, setPatientId] = useState<number | null>(isPatient ? session.patientId : null);
   const [patientName, setPatientName] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
@@ -32,12 +33,12 @@ export function BookingPage() {
       const list = await visitTypesRepo.list();
       setTypes(list);
       if (list[0]) setTypeId(list[0].id);
-      if (isPatient && session.patientId) {
+      if (isPatient && session?.patientId) {
         const patient = await patientsRepo.get(session.patientId);
         if (patient) { setPatientId(patient.id); setPatientName(patient.name); setPatientPhone(patient.phone); }
       }
     })();
-  }, [isPatient, session.patientId]);
+  }, [isPatient, session?.patientId]);
 
   useEffect(() => {
     if (!typeId) return;
@@ -90,9 +91,19 @@ export function BookingPage() {
         setPatientId(id);
       }
       const bookingId = await bookingsRepo.create({
-        patient_id: id, visit_type_id: typeId, date, time, notes, source: isPatient ? 'patient' : 'staff',
+        patient_id: id, visit_type_id: typeId, date, time, notes,
+        source: isPatient ? 'patient' : guest ? 'guest' : 'staff',
       });
-      navigate(`/pass/${bookingId}`);
+      if (guest) {
+        const existingAccount = await usersRepo.forPatient(id);
+        if (!existingAccount) {
+          await usersRepo.create({
+            role: 'patient', name: patientName.trim() || 'مريضة', username: patientPhone.replace(/\s/g, ''),
+            password: String(Math.floor(1000 + Math.random() * 9000)), patient_id: id,
+          });
+        }
+      }
+      navigate(guest ? `/pass/${bookingId}?guest=1` : `/pass/${bookingId}`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -108,12 +119,12 @@ export function BookingPage() {
       <Header
         title="حجز موعد جديد"
         onBack
-        backTo={isPatient ? '/portal' : '/today'}
-        link={!isPatient ? <button className="hdr-link" onClick={() => navigate('/patients')}>واجهة المرضى</button> : undefined}
-        actions={<HeaderActions />}
+        backTo={guest ? '/login' : isPatient ? '/portal' : '/today'}
+        link={!isPatient && !guest ? <button className="hdr-link" onClick={() => navigate('/patients')}>واجهة المرضى</button> : undefined}
+        actions={app ? <HeaderActions /> : undefined}
       />
       <div className="screen fab-space">
-        {!isPatient && !patientId ? (
+        {!isPatient && !guest && !patientId ? (
           <>
             <div className="field">
               <span className="field-label">ابحث برقم الموبايل أو رقم الملف</span>
@@ -133,6 +144,13 @@ export function BookingPage() {
               <Field label="رقم الهاتف" value={patientPhone} onChange={setPatientPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
             </div>
           </>
+        ) : !isPatient && guest && !patientId ? (
+          <Card className="tight">
+            <div className="stack">
+              <Field label="اسم المريضة الكامل" value={patientName} onChange={setPatientName} placeholder="الاسم كما في البطاقة" />
+              <Field label="رقم الهاتف" value={patientPhone} onChange={setPatientPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
+            </div>
+          </Card>
         ) : (
           <Card className="tight">
             <div className="row-between">
@@ -147,6 +165,13 @@ export function BookingPage() {
           </Card>
         )}
 
+        {types.length === 0 ? (
+          <div className="notice" style={{ marginTop: 12 }}>
+            <Icon name="alert" size={16} />
+            لا توجد أنواع زيارة مضافة بعد، والحجز يحتاج نوعاً واحداً على الأقل. اطلبي من العيادة إضافته من الإعدادات ← أنواع الزيارة.
+          </div>
+        ) : null}
+
         <SectionTitle>نوع الزيارة</SectionTitle>
         <div className="wrap" style={{ justifyContent: 'flex-end' }}>
           {types.map((type) => (
@@ -155,6 +180,13 @@ export function BookingPage() {
             </button>
           ))}
         </div>
+
+        {types.length > 0 && days.length === 0 ? (
+          <div className="notice" style={{ marginTop: 12 }}>
+            <Icon name="alert" size={16} />
+            لا توجد أيام فيها مواعيد متاحة خلال الشهر القادم. تواصلي مع العيادة — الغالب أن ساعات العمل غير محددة أو كل المواعيد محجوزة.
+          </div>
+        ) : null}
 
         <SectionTitle meta={`${ar(days.length)} أيام متاحة`}>التاريخ المتاح</SectionTitle>
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
@@ -229,8 +261,9 @@ export function BookingPage() {
   );
 }
 
-export function PassPage({ id }: { id: number }) {
-  const { session } = useApp();
+export function PassPage({ id, guest = false }: { id: number; guest?: boolean }) {
+  const app = useAppOptional();
+  const session = app?.session ?? null;
   const [booking, setBooking] = useState<BookingRow | null>(null);
 
   useEffect(() => { bookingsRepo.get(id).then((row) => setBooking(row ?? null)); }, [id]);
@@ -242,7 +275,7 @@ export function PassPage({ id }: { id: number }) {
       <Header
         title="كارت الحجز"
         actions={
-          <button className="icon-btn plain" onClick={() => navigate(session.role === 'patient' ? '/portal' : '/today')} aria-label="إغلاق">
+          <button className="icon-btn plain" onClick={() => navigate(guest ? '/login' : session?.role === 'patient' ? '/portal' : '/today')} aria-label="إغلاق">
             <Icon name="close" size={20} />
           </button>
         }
@@ -271,11 +304,20 @@ export function PassPage({ id }: { id: number }) {
           </div>
         </Card>
 
+        {guest ? (
+          <div className="notice" style={{ marginTop: 12 }}>
+            <Icon name="alert" size={16} />
+            اتعمل لك حساب على رقم موبايلك — العيادة هتبعتلك اسم المستخدم وكلمة السر على واتساب من ملفك، وبعدها تقدر تدخلي وتتابعي مواعيدك.
+          </div>
+        ) : null}
+
         <div style={{ marginTop: 14 }}>
-          <Button variant="ghost" block onClick={() => navigate('/booking')}>حجز موعد آخر</Button>
+          <Button variant="ghost" block onClick={() => navigate(guest ? '/guest' : '/booking')}>حجز موعد آخر</Button>
         </div>
         <div className="muted tiny center" style={{ marginTop: 12 }}>
-          الكارت موجود في التطبيق في أي وقت — امسحيه من «كارت الحجز».
+          {guest
+            ? 'احتفظي بكارت الحجز — امسحيه عند الاستقبال.'
+            : 'الكارت موجود في التطبيق في أي وقت — امسحيه من «كارت الحجز».'}
         </div>
       </div>
     </div>

@@ -30,6 +30,10 @@ export interface AppState {
 
 const AppContext = createContext<AppState | null>(null);
 
+export function useAppOptional(): AppState | null {
+  return useContext(AppContext);
+}
+
 export function useApp(): AppState {
   const value = useContext(AppContext);
   if (!value) throw new Error('AppContext missing');
@@ -81,6 +85,14 @@ function allowed(role: Session['role'], route: string): boolean {
     return ['today', 'queue', 'patients', 'patient', 'booking', 'pass'].includes(head ?? '');
   }
   return true;
+}
+
+function guestRoute(route: string): ReactNode | null {
+  const parts = segments(route);
+  const head = parts[0] ?? "";
+  if (head === "guest") return <BookingPage guest />;
+  if (head === "pass") return <PassPage id={Number(parts[1] ?? 0)} guest />;
+  return null;
 }
 
 function renderRoute(route: string): ReactNode {
@@ -191,7 +203,7 @@ export function App() {
         {!configured ? (
           <SetupPage clinic={clinic} onDone={async () => { await refreshClinic(); navigate('/login'); }} />
         ) : !session || !value ? (
-          <LoginPage clinic={clinic} onSignedIn={setSession} />
+          guestRoute(route) ?? <LoginPage clinic={clinic} onSignedIn={setSession} />
         ) : (
           <AppContext.Provider value={value}>
             {renderRoute(route)}

@@ -16,6 +16,7 @@ import { navigate } from '../router';
  */
 export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Promise<void> }) {
   const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState("");
   const [form, setForm] = useState({ ...clinic });
   const [hours, setHours] = useState<WorkHours[]>([]);
   const [types, setTypes] = useState<VisitType[]>([]);
@@ -158,7 +159,13 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
               <Stepper value={form.slot_capacity} onChange={(value) => set({ slot_capacity: value })} min={1} max={10} suffix="مرضى" />
             </div>
           </div>
-          <Button block onClick={async () => { await saveClinic(); await saveHours(); setStep(2); }}>التالي: أنواع الزيارة</Button>
+          {stepError ? <div className="notice"><Icon name="alert" size={16} />{stepError}</div> : null}
+          <Button block onClick={async () => {
+            const usable = hours.some((day) => day.is_open && day.p1_from && day.p1_to);
+            if (!usable) { setStepError("افتح يوم عمل واحداً على الأقل وحدد الفترة، وإلا لن يجد المريض مواعيد يحجزها."); return; }
+            setStepError("");
+            await saveClinic(); await saveHours(); setStep(2);
+          }}>التالي: أنواع الزيارة</Button>
           <Button variant="ghost" block onClick={() => setStep(0)}>رجوع</Button>
         </div>
       ) : null}
@@ -185,7 +192,10 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
             </Card>
           ))}
           <AddTypeForm onAdded={async () => setTypes(await visitTypesRepo.list())} />
+          {stepError ? <div className="notice"><Icon name="alert" size={16} />{stepError}</div> : null}
           <Button block onClick={async () => {
+            if (!types.length) { setStepError("أضف نوع زيارة واحداً على الأقل، وإلا لن يستطيع المريض الحجز."); return; }
+            setStepError("");
             for (const type of types) await visitTypesRepo.update(type.id, { price: type.price });
             setStep(3);
           }}>التالي: حساب الطبيب</Button>
