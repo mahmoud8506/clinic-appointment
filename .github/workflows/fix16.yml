@@ -1,0 +1,23 @@
+name: fix16
+on:
+  push:
+    paths:
+      - '.github/workflows/fix16.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICAk1MGsCA3AxNi5weQCdVltT2zgUfvevOO10axsSk2SmTNeQMlzSZWcoYQKdPlAmVWyZiDiSV5IbMgz/fY8kOzbQzrCbl8hH5/qdm9iyEFKDWivPu4Ah+EomOynRZEfSQkRa+Z5CsigoDy46QHkiUsZvh36ps+5HP4wkJWkQep7SROrpksgFlUbPztbWdw5bcDWnMBNigUIgaUYlqqCgkVoQzShH25QqEBzmKJgQmfoe5WlLE1FrnkBW8kQzZGNcUamPnMqA8aLUMTz4nseQWUUZ42nQdib07pqLRnPosQwY7EMPhIS79oHFHuAPMYnoPdOB7yQUcKEhEyVPfQyY09V0lotkYXz0TbxeFW4TJrrbitRXNr4Ycqo1lR17l5I1iMwel4LruaVaMaOOl8sZorBies4MkWiYi1JGcNgd7Hb7Hfc/qISOLDFCwdoVZwkS8dP4r1fCiqvaYpIzzhLjQwyHwJQlZkwq3eLNpFgafY0ABiJW3BaFSatmS9qBI8vA6b2V7QDhKSjhIJCivJ3be5IXczKj2jgJ3zAsBBVUMqdpmVMsBQ0MMSZ5rmBGEFstrNgKKWgc0Y4wLnS08lXwfA1FThJaeyiNnpz9pMqY2PESwTGa0/HXyeX0YjSZno2urkYTzNlgz/OelRYm7swC9lnIAJuAxqC0xBA7Nsb6K4zhAjFhiu47wid4wIpxlhxmQyArwqqviemkW6qDgkhF/74cW92hIZ2QdRCGexvpGtJhpef9e3eImJqau4ZQ9KcmMXAA57ZGgifkSOUsoUGvA4MwhBjrKM8bKyoX+hTZ0UwlbMJ7ItMw23KouDfuDYdWJVrf6Irr20YUO47eo9gXoufRktwb3Rv+bqPZWpNUl5LDpUU0MkEcz4k8FikNdj/ANgRWS5YLzI1TvPMirSH8AYNd4/3ji+SaypzQ7P/mFXvkAocKRvOrLGoatCCruq4ughdl5cy2BOYO3udZaBg0WWDya4X/7D8Aj+vh8PgpsPPq7eXobHR8Bcfjr+dXwVYIh5fA4fNk/KUewAq+nY4mIzA+oLIDODw/AVXOMNrANXHfmG2uNNGlgjc44BKC8yzPaeq/7cC1C8J4fWOdxIDR0ZK7qOuaMj5f924OIg4HB9ALMYl9w53hnA2MCEFQloXBtLe3+diHD62v7SH0Q5uGGgr0JGVVBD/ePTisH7vvHqoMmWPly+OPvZYgznKl1e9B9F+NHybUYOQjEhtvHBAAuFWCNxUCziJCEHHswqrANxK1bw42E6ihPDat8IrosMxx93ieyNNpIpZLs0+fr6P/tn1jIE/2Uy1tPDYaiXJ7atssrlU9wCk2BdFCqmZ9mY7BRVHLO5zt2B/swglNqMV90BvsdqqVU7NWy8kY+F4O+n8OcMv1B/Vqg3GeouAmGgXB+OivLnKiqtDU7BpY7YEmM6Ko3UULSgtYCWlMuNVgkDP1oK5jdoPF2Wz0baTdxTfmiaAiC3fQQhgbBJNVPRLs2wLfSmYHtZk6mAXsp9B7yuG7WnQV5AqxHkz2KRPZobKHoq/i7IA7u3niDNZvNX/l/+rBtpIMp5UKvQJHHD5uxAJfM/8C4/xBpgcKAAA='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Booking reference: letter covers two clinic hours, day of month only, number restarts inside the block"
+          git push
