@@ -86,7 +86,7 @@ export function TodayPage() {
           <Stat value={ar(stats.waiting)} label="قيد الانتظار" />
         </div>
 
-        <SectionTitle meta="اضغط الاسم لفتح الملف">حجوزات اليوم</SectionTitle>
+        <SectionTitle meta="اضغط الاسم لفتح الملف">{date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}</SectionTitle>
         <div className="stack">
           {bookings.map((booking) => {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
@@ -118,7 +118,7 @@ export function TodayPage() {
               </Card>
             );
           })}
-          {bookings.length === 0 ? <Card className="center muted">لا توجد حجوزات اليوم</Card> : null}
+          {bookings.length === 0 ? <Card className="center muted">{date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم'}</Card> : null}
         </div>
 
         <div className="row" style={{ gap: 8, marginTop: 14 }}>
