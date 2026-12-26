@@ -53,15 +53,17 @@ function TimeChip({ value, onChange }: { value: string | null; onChange: (value:
       style={{
         background: value ? 'var(--plum-bg)' : '#f7f1f4',
         color: value ? 'var(--plum)' : 'var(--muted)',
-        borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 700,
-        display: 'inline-flex', alignItems: 'center', gap: 4,
+        position: 'relative',
+        borderRadius: 12, padding: '7px 12px', fontSize: 12.5, fontWeight: 700,
+        display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 84, justifyContent: 'center',
       }}
     >
+      <span>{value ? clock12(value) : '— : —'}</span>
       <input
         type="time"
         value={value ?? ''}
         onChange={(event) => onChange(event.target.value || null)}
-        style={{ border: 'none', background: 'transparent', width: 74, fontWeight: 700, color: 'inherit' }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, border: 'none', background: 'transparent' }}
       />
     </label>
   );

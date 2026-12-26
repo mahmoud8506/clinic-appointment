@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, usersRepo } from '../data/repo';
+import { bookingsRepo, formatPhone, usersRepo } from '../data/repo';
 import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
@@ -39,7 +39,7 @@ export function PortalPage() {
           }}>
             <div className="row-between">
               <span style={{ opacity: 0.9, fontWeight: 700 }}>موعدك القادم</span>
-              <span className="chip" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>{next.ref}</span>
+              <span className="chip" dir="ltr" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>{next.ref}</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{next.visit_name}</div>
             <div style={{ opacity: 0.92, marginBottom: 14 }}>{longDate(next.date)} · {clock12(next.time)}</div>
@@ -75,7 +75,7 @@ export function PortalPage() {
         <div style={{ marginTop: 16 }}>
           <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>
         </div>
-        {clinic.phone ? <div className="muted tiny center" style={{ marginTop: 12 }}>للتواصل مع العيادة: {clinic.phone}</div> : null}
+        {clinic.phone ? <div className="muted tiny center" style={{ marginTop: 12 }}>للتواصل مع العيادة: {formatPhone(clinic.phone)}</div> : null}
       </div>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="تغيير كلمة السر">

@@ -170,7 +170,7 @@ export const usersRepo = {
     return rows[0];
   },
   async staff(): Promise<User[]> {
-    return q<User>("SELECT * FROM users WHERE role IN ('doctor','secretary') AND is_active = 1 ORDER BY role DESC, id");
+    return q<User>("SELECT * FROM users WHERE role IN ('doctor','secretary') AND is_active = 1 ORDER BY CASE WHEN role = 'doctor' THEN 0 ELSE 1 END, id");
   },
   async create(input: { role: User['role']; name: string; username: string; password: string; patient_id?: number | null }): Promise<number> {
     await run('INSERT INTO users (role, username, password, pass_hash, name, patient_id) VALUES (?, ?, ?, ?, ?, ?)',

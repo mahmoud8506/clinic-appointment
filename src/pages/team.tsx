@@ -5,7 +5,17 @@ import type { Doctor, User, VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, money } from '../lib/format';
+import { ar, clock12, money, shortDate } from '../lib/format';
+
+function lastSeen(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(d)) / 86400000);
+  const day = days <= 0 ? 'اليوم' : days === 1 ? 'أمس' : shortDate(iso);
+  return `${day} ${clock12(hm)}`;
+}
 
 export function DoctorsPage() {
   const { clinic } = useApp();
@@ -26,7 +36,7 @@ export function DoctorsPage() {
     <div>
       <Header title="الأطباء وأنواع الزيارة" onBack backTo="/dashboard" actions={<HeaderActions />} />
       <div className="screen">
-        <SectionTitle action={<button className="btn-plain" onClick={() => setAddDoctor(true)}>إضافة طبيب</button>}>الأطباء</SectionTitle>
+        <SectionTitle>الأطباء</SectionTitle>
         <div className="stack">
           {doctors.map((doctor) => (
             <Card key={doctor.id} className="tight">
@@ -58,7 +68,7 @@ export function DoctorsPage() {
                   </div>
                 </div>
                 <div className="row" style={{ gap: 10 }}>
-                  <span className="bold" style={{ color: type.price ? 'var(--rose)' : 'var(--plum)' }}>{money(type.price)}</span>
+                  <span className="bold" style={{ color: 'var(--rose)' }}>{money(type.price)}</span>
                   <span className="chevron"><Icon name="forward" size={18} /></span>
                 </div>
               </div>
@@ -66,8 +76,9 @@ export function DoctorsPage() {
           ))}
         </div>
 
-        <div style={{ marginTop: 14 }}>
+        <div className="stack" style={{ marginTop: 14 }}>
           <Button variant="ghost" block onClick={() => setAddType(true)}><Icon name="plus" size={16} />إضافة نوع زيارة</Button>
+          <Button variant="plain" block onClick={() => setAddDoctor(true)}>إضافة طبيب</Button>
         </div>
       </div>
 
@@ -169,7 +180,7 @@ export function TeamPage() {
                   </div>
                   <div className="muted small">
                     {user.role === 'doctor' ? 'طبيب · كل الصفحات' : 'سكرتيرة · أجندة اليوم فقط'}
-                    {user.last_login ? ` · آخر دخول ${new Date(user.last_login).toLocaleDateString('ar-EG')}` : ''}
+                    {user.last_login ? ` · آخر دخول ${lastSeen(user.last_login)}` : ''}
                   </div>
                 </div>
                 {user.role !== 'doctor' ? (
