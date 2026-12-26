@@ -16,7 +16,7 @@ import { navigate } from '../router';
  */
 export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Promise<void> }) {
   const [step, setStep] = useState(0);
-  const [stepError, setStepError] = useState("");
+  const [stepError, setStepError] = useState('');
   const [form, setForm] = useState({ ...clinic });
   const [hours, setHours] = useState<WorkHours[]>([]);
   const [types, setTypes] = useState<VisitType[]>([]);
@@ -36,7 +36,7 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
     try {
       set({ logo: await readLogo(file) });
     } catch {
-      toast('تعذر قراءة الصورة');
+      toast('الصورة دي مش مدعومة — جرّب صورة JPG أو PNG');
     }
   }
 
@@ -162,9 +162,12 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
           {stepError ? <div className="notice"><Icon name="alert" size={16} />{stepError}</div> : null}
           <Button block onClick={async () => {
             const usable = hours.some((day) => day.is_open && day.p1_from && day.p1_to);
-            if (!usable) { setStepError("افتح يوم عمل واحداً على الأقل وحدد الفترة، وإلا لن يجد المريض مواعيد يحجزها."); return; }
-            setStepError("");
-            await saveClinic(); await saveHours(); setStep(2);
+            if (!usable) { setStepError('افتح يوم عمل واحداً على الأقل وحدد الفترة، وإلا لن يجد المريض مواعيد يحجزها.'); return; }
+            setStepError('');
+            if (!form.name.trim()) { setStepError('ارجع للخطوة الأولى واكتب اسم العيادة'); return; }
+            if (!form.doctor_name.trim()) { setStepError('ارجع للخطوة الأولى واكتب اسم الطبيب'); return; }
+            await saveClinic();
+            await saveHours(); setStep(2);
           }}>التالي: أنواع الزيارة</Button>
           <Button variant="ghost" block onClick={() => setStep(0)}>رجوع</Button>
         </div>
@@ -194,8 +197,8 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
           <AddTypeForm onAdded={async () => setTypes(await visitTypesRepo.list())} />
           {stepError ? <div className="notice"><Icon name="alert" size={16} />{stepError}</div> : null}
           <Button block onClick={async () => {
-            if (!types.length) { setStepError("أضف نوع زيارة واحداً على الأقل، وإلا لن يستطيع المريض الحجز."); return; }
-            setStepError("");
+            if (!types.length) { setStepError('أضف نوع زيارة واحداً على الأقل، وإلا لن يستطيع المريض الحجز.'); return; }
+            setStepError('');
             for (const type of types) await visitTypesRepo.update(type.id, { price: type.price });
             setStep(3);
           }}>التالي: حساب الطبيب</Button>
