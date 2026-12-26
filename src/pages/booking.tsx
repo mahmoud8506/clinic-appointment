@@ -138,7 +138,9 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
   }
 
   const selectedType = types.find((type) => type.id === typeId);
-  const freeCount = slots.filter((slot) => !slot.full).length;
+  // Only free slots are offered: a taken slot is hidden, not shown greyed out.
+  const freeSlots = slots.filter((slot) => !slot.full);
+  const freeCount = freeSlots.length;
 
   return (
     <div>
@@ -252,21 +254,24 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
           ))}
         </div>
 
-        <SectionTitle meta={open ? `${ar(freeCount)} من ${ar(slots.length)} متاحة` : 'مغلق'}>الوقت المناسب</SectionTitle>
+        <SectionTitle meta={open ? (freeCount ? `${ar(freeCount)} متاحة` : 'لا يوجد متاح') : 'مغلق'}>الوقت المناسب</SectionTitle>
         {open ? (
-          <div className="wrap" style={{ justifyContent: 'flex-start' }}>
-            {slots.map((slot) => (
-              <button
-                key={slot.time}
-                className={`slot ${time === slot.time ? 'active' : ''} ${slot.full ? 'blocked' : ''}`}
-                disabled={slot.full}
-                onClick={() => setTime(slot.time)}
-                title={slot.full ? 'مكتمل' : `${ar(slot.capacity - slot.booked)} متاح`}
-              >
-                {clock12(slot.time)}
-              </button>
-            ))}
-          </div>
+          freeCount ? (
+            <div className="wrap" style={{ justifyContent: 'flex-start' }}>
+              {freeSlots.map((slot) => (
+                <button
+                  key={slot.time}
+                  className={`slot ${time === slot.time ? 'active' : ''}`}
+                  onClick={() => setTime(slot.time)}
+                  title={`${ar(slot.capacity - slot.booked)} متاح`}
+                >
+                  {clock12(slot.time)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <Card className="center muted">كل المواعيد في هذا اليوم محجوزة — اختر يوماً آخر</Card>
+          )
         ) : (
           <Card className="center muted">العيادة مغلقة في هذا اليوم — اختر يوماً آخر</Card>
         )}
