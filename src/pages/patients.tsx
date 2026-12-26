@@ -8,7 +8,7 @@ import { Icon } from '../ui/icons';
 import { PatientCardView } from '../ui/patient-card';
 import { BookingEditorSheet } from '../ui/booking-editor';
 import { InvoiceSheet } from '../ui/invoice';
-import { ar, clock12, longDate, money, shortDate } from '../lib/format';
+import { ar, clock12, countNoun, longDate, money, shortDate } from '../lib/format';
 import { downloadFile } from '../lib/image';
 import { formatPhone, ageOf } from '../data/repo';
 
@@ -78,7 +78,7 @@ export function PatientsPage() {
                     <div className="muted small">ملف {ar(patient.file_no)} · {formatPhone(patient.phone)}</div>
                     <div className="muted small">
                       {Number(patient.visits_count) > 0
-                        ? `${ar(patient.visits_count)} زيارات · ${patient.next_date ? `قادمة ${shortDate(patient.next_date)}` : `آخر زيارة ${patient.last_date ? shortDate(patient.last_date) : '—'}`}`
+                        ? `${countNoun(patient.visits_count, 'زيارة', 'زيارتين', 'زيارات', 'زيارة')} · ${patient.next_date ? `قادمة ${shortDate(patient.next_date)}` : `آخر زيارة ${patient.last_date ? shortDate(patient.last_date) : '—'}`}`
                         : 'بدون زيارات بعد'}
 
                     </div>
@@ -284,7 +284,7 @@ export function PatientFilePage({ id }: { id: number }) {
           </Card>
         ) : null}
 
-        <SectionTitle meta={`${ar(visits.length)} زيارات`}>كل زيارات المريضة</SectionTitle>
+        <SectionTitle meta={countNoun(visits.length, 'زيارة', 'زيارتين', 'زيارات', 'زيارة')}>كل زيارات المريضة</SectionTitle>
         <div className="stack">
           {visits.map((visit) => (
             <Card key={visit.id} className="tight" onClick={() => setInvoice(visit)}>

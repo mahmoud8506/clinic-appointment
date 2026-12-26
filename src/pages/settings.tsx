@@ -9,7 +9,7 @@ import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, StatusChip, S
 import { STATUS_FLOW } from '../data/types';
 import { Icon } from '../ui/icons';
 import { HoursEditor } from '../ui/hours-editor';
-import { ar, longDate } from '../lib/format';
+import { ar, countNoun, longDate, nounAr } from '../lib/format';
 import { downloadFile, readLogo } from '../lib/image';
 import { navigate } from '../router';
 
@@ -24,7 +24,7 @@ export function SettingsPage() {
           <RowLink icon="home" title="بيانات العيادة" subtitle="الاسم والعنوان والتليفون والشعار" onClick={() => navigate('/settings-clinic')} />
           <RowLink icon="calendar" title="أيام وساعات العمل" subtitle="أيام الأسبوع ومواعيد الفتح والإغلاق" onClick={() => navigate('/settings-hours')} />
           <RowLink icon="clock" title="مدة الكشف" subtitle={`المدة الافتراضية ${ar(clinic.exam_minutes)} دقيقة`} onClick={() => navigate('/settings-booking')} />
-          <RowLink icon="users" title="سعة الموعد" subtitle={`${ar(clinic.slot_capacity)} مرضى في نفس الوقت`} onClick={() => navigate('/settings-booking')} />
+          <RowLink icon="users" title="سعة الموعد" subtitle={`${countNoun(clinic.slot_capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} في نفس الوقت`} onClick={() => navigate('/settings-booking')} />
         </Card>
 
         <SectionTitle meta="بالترتيب، وكل حالة بلونها">حالات الحجز</SectionTitle>
@@ -87,7 +87,7 @@ export function HoursPage() {
               <div className="bold">سعة الموعد</div>
               <div className="muted small">عدد المرضى في نفس الوقت</div>
             </div>
-            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix="مرضى" />
+            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix={nounAr(capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} />
           </div>
         </Card>
         <div style={{ marginTop: 16 }}>
@@ -177,7 +177,7 @@ export function BookingSettingsPage() {
               <div className="bold">سعة الموعد</div>
               <div className="muted small">عدد المرضى في نفس الوقت</div>
             </div>
-            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix="مرضى" />
+            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix={nounAr(capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} />
           </div>
         </Card>
 
@@ -192,6 +192,14 @@ export function BookingSettingsPage() {
             rows={4}
             style={{ width: '100%', border: '1px solid var(--border)', borderRadius: 14, padding: 12, fontSize: 14, background: '#fff' }}
           />
+          <div className="field-label" style={{ marginTop: 12 }}>مثال للمريضة</div>
+          <div style={{ background: '#e7ffdb', borderRadius: 14, padding: 12, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
+            {template
+              .split('{الاسم}').join('ندى محمود')
+              .split('{اليوم}').join('الخميس ٣١ ديسمبر')
+              .split('{الوقت}').join('١٠:٠٠ ص')
+              .split('{الرقم}').join('A-٣١-١')}
+          </div>
         </Card>
 
         <SectionTitle>شاشة الاستقبال وكود الباب</SectionTitle>

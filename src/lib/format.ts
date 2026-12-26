@@ -84,6 +84,21 @@ export function countAr(n: number, one: string, two: string, few: string, many: 
   return `${ar(n)} ${many}`;
 }
 
+/**
+ * الصيغة الصحيحة للاسم بعد العدد: ١ مريض، ٢ مريضين، ٣-١٠ مرضى، ١١+ مريض.
+ */
+export function nounAr(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return few;
+  return many;
+}
+
+/** «٢ مريضين» — العدد والاسم مع بعض بالصيغة الصح. */
+export function countNoun(n: number, one: string, two: string, few: string, many: string): string {
+  return `${ar(n)} ${nounAr(n, one, two, few, many)}`;
+}
+
 export function nowClock(): string {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
