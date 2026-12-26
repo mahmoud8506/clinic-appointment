@@ -1,0 +1,23 @@
+name: fix10
+on:
+  push:
+    paths:
+      - '.github/workflows/fix10.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICKoyMGsCA3AxMC5weQCtV1tv1EYUfudXnFgF25XxJhLqZbu7FSIbFSkkEQuqqiSCiT27O8I7dmfGWbbLSqWQUtHX/oDeaGhEiygvbX+J/dpf0jNjO3uBtFxiaeO5nct3znfOOGyQxEKBHMkzIe2CTPecxCPenls/A/jIZpxQjkuUB3HIeK9ppap7/gPL9QUloeOaUwwF/SBOuXKIu9RcqWt9Pr3NlGMRHvRjAWdDYBzOSuusMz3qJW6hoDRiDa2XGBoKpihKCZpEJKAOeuetoOAZ7awtRVCL2F6tG4sBUb6StmcBCKpSweHmO2MinH0SpdRX8XockIh2lED1jk35+esd23UnkD3x84ObH+1wS4sGMZcKBLoY0hCacIWovm+mhSJ4F1aWl12o6RcKLRgrBV/JnDuFEBJFaogwLhCwIi1jIGG4SkbSAybjza4HA8ZTRaUe8nh4KYqDWx4kREh6ubPpgVRkkHig2IDqIyoOyQg3YAJdEQ/A9v2ZYNkF5FOztU4U469k9GTgVfxD1mNKYviTfszpce5rOzurtZ4Htu2a0BeHI20YzxZCfkR5T/Wh2WzCygp8rBNT7siIoZJlDy5gHhZWL3jw/ouruHQT6pU7d+4U/sym3RifOri9fP7DXe2iE7rQbIGdf5//kP+Y/5T/nD/Kf8kP88f5r/b2RjrYowLP7LoV8Wo16PTjIag+rezR2yRQ0QiI1KsjGFJBgXKFr7COSYEe0i1BfukMYWpCXTn+jHMl+4zT7ts6eWLWbEAPRzyANMEN6jDtnJHVfFFBvw5bRChGosYWRgsBtFxcQnIwSRv7MQtbMN7hJv2noajsSY4R8bssojcwPEvIB12bXcaxsM+dgxe3eRpFbqWhYteQYMB1JygZ7lRBnRV3fVwcOG5By8qBpULWxewJzCynQ2gLEQvHzg7ze9lR9hiyZ/lX+QHg/H5+gL+79lRFYT+IiEQ2AxkSpuDzxhimYYFJy7E77fX2pWu4CmtXN69oWDoyEj79pH21DRW+JlbCxY1VfWwJx7YH24V3WO/h7rzfxmRZRy9zftFnyJ7mDyA/yJ4jpt9xcgD53fwhVLtHePRrnP/z5XcohSeOsmclctz5FrK/84c4fTCDvUArUu7Y17dWL15rT3F12tfmUBU4mU7RSbAm8/RNSI/KWqUQOXzbkHj2aYRs34RebpABbVqDVJMA0z+yWtmj7Inx/D5i0q/sD/T/MHuGv6NGDSVbms1voxEnTzGE32R/Hev7f/8LvmzzGLs29meqNvRoF+OSSryIdEWVMr45o6Mz03NfT/BYSqdiIzZia2Y4JzctFiNelcucBqppZRQYgs3JF53+lZPXWGM0CrEp79GoaZncHGbPK7Lew79ISQvMTd4cc0zEBGJ+qU94D+cauVmqzSfwFLWeoHKxoo6VFdFdULdWLjKepOpKHCKbsB9QwQKrcP3NwqVNI7Dfsj81kad4dMoXARVr/xmnN1NX6RobVmB5L9YNyuPNbLUal5E+wM0afmgJZYFkX6C+lfe0pkJ+UpQP1E1vn7xGaKoWVG1f1bddeS9VbGbYZcbGBa/4MPBgjwnVvzGiRNSL8Wc4RBTlXXq85JYu6ZsbscNk2vqmtmPeIfsUP7OrQq2eqlQc256XU2I0vb9eC8a8EMyjKsu2DgUdy8vOfA/NF7a3qOYN47GgZyE6L4vPzGEI9NUMDjLAXQR2HDm9qz+szMz1B1RKpMOCJtN5Euxg+J9MfAvH/wKUZaxhMA0AAA=='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Patient file: editable file number with uniqueness, ungrouped phone digits, paid total labelled and rounded"
+          git push
