@@ -79,11 +79,11 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   ctx.fillStyle = '#ffffff';
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
-  drawWrapped(ctx, clinic.name || 'عيادة', textRight, 150, textWidth, 46, 54);
+  drawWrapped(ctx, clinic.name || 'عيادة', textRight, 136, textWidth, 46, 54);
   const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
   if (doctorLine) {
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    drawWrapped(ctx, doctorLine, textRight, 262, textWidth, 32, 38);
+    drawWrapped(ctx, doctorLine, textRight, 246, textWidth, 32, 38);
     ctx.fillStyle = '#ffffff';
   }
   ctx.textAlign = 'center';

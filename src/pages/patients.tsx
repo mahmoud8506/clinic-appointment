@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { patientsRepo, usersRepo, visitsRepo, bookingsRepo, whatsapp, itemsRepo, auditRepo, totalOf } from '../data/repo';
-import type { BookingRow, PatientRow, VisitRow } from '../data/types';
+import { STATUS_LABEL, type BookingRow, type PatientRow, type VisitRow } from '../data/types';
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
@@ -251,7 +251,13 @@ export function PatientFilePage({ id }: { id: number }) {
           <PatientCardView
             clinic={clinic}
             patient={patient}
-            next={upcoming[0] ? { visit_name: upcoming[0].visit_name, date: upcoming[0].date, time: upcoming[0].time } : null}
+            next={upcoming[0] ? {
+              visit_name: upcoming[0].visit_name,
+              date: upcoming[0].date,
+              time: upcoming[0].time,
+              ref: upcoming[0].ref,
+              status: STATUS_LABEL[upcoming[0].status],
+            } : null}
           />
         </Card>
 

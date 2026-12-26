@@ -456,7 +456,7 @@ export const bookingsRepo = {
     return q<BookingRow>(`
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
       FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
-      WHERE b.date = ? AND b.status IN ('arrived','in_room','done','no_show')
+      WHERE b.date = ? AND b.status IN ('arrived','in_room')
       ORDER BY CASE WHEN b.queue_no IS NULL THEN 1 ELSE 0 END, b.queue_no`, [date]);
   },
   /** Next waiting patient after the one in the room. */

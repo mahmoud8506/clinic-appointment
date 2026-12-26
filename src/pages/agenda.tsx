@@ -172,9 +172,17 @@ export function QueuePage() {
     await load();
   }
 
+  /** «التالي»: اللي في الحجرة يخلص، واللي بعده يدخل مكانه — واحد بس في الحجرة. */
   async function callNext() {
+    if (current && current.status === 'in_room') {
+      await bookingsRepo.complete(current.id);
+    }
     const following = await bookingsRepo.callNext(today);
-    if (!following) { toast('لا يوجد أحد في الانتظار'); return; }
+    if (!following) {
+      await load();
+      toast(current ? `خلصت زيارة ${current.patient_name}` : 'لا يوجد أحد في الانتظار');
+      return;
+    }
     await bookingsRepo.moveToRoom(following.id);
     await load();
     toast(`دخل ${following.patient_name}`);
