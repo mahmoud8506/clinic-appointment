@@ -8,10 +8,11 @@ import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, money, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
 
-/** Exactly four tiles, one row — الصلاحيات lives inside الإعدادات. */
+/** Five tiles, one row — الصلاحيات lives inside الإعدادات. */
 const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose' | 'plum' | 'green'; page: PageId }> = [
   { icon: 'clipboard', label: 'أنواع الزيارة', to: '/doctors', tone: 'rose', page: 'doctors' },
   { icon: 'calendar', label: 'مواعيد العمل', to: '/settings-hours', tone: 'plum', page: 'settings' },
+  { icon: 'users', label: 'ملف المرضى', to: '/patients', tone: 'rose', page: 'patients' },
   { icon: 'settings', label: 'الإعدادات', to: '/settings', tone: 'plum', page: 'settings' },
   { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green', page: 'revenue' },
 ];
@@ -29,7 +30,7 @@ export function DashboardPage() {
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
   const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
-  const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
+  const shortcutCols = Math.min(5, Math.max(1, visibleShortcuts.length));
 
   return (
     <div>
