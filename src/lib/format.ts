@@ -1,8 +1,14 @@
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
 /** Converts every latin digit to its Arabic-Indic form. */
+/**
+ * Every number in the app prints in Latin digits. The clinic asked for that
+ * everywhere: dates, times, prices, counters, file numbers and references.
+ * The function keeps its name because every screen already goes through it,
+ * and it also normalises any Arabic-Indic digits that arrive from old data.
+ */
 export function ar(value: string | number): string {
-  return String(value).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+  return toLatin(String(value));
 }
 
 /** Converts Arabic-Indic digits back to latin, for parsing user input. */
