@@ -5,11 +5,14 @@ import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
-import { Button, Card, Chip, Field, Header, RowLink, SectionTitle, StatusChip, Stepper, useToast } from '../ui/components';
+import { Button, Card, Chip, Field, Header, QrImage, RowLink, SectionTitle, Sheet, StatusChip, Stepper, useToast } from '../ui/components';
 import { STATUS_FLOW } from '../data/types';
 import { Icon } from '../ui/icons';
 import { HoursEditor } from '../ui/hours-editor';
 import { ar, countNoun, longDate, nounAr } from '../lib/format';
+import { formatPhone } from '../data/repo';
+import { qrDataUrl } from '../lib/qr';
+import type { Clinic } from '../data/types';
 import { downloadFile, readLogo } from '../lib/image';
 import { navigate } from '../router';
 
@@ -154,6 +157,7 @@ export function ClinicInfoPage() {
 
 export function BookingSettingsPage() {
   const { clinic, refreshClinic } = useApp();
+  const [doorOpen, setDoorOpen] = useState(false);
   const [exam, setExam] = useState(clinic.exam_minutes);
   const [capacity, setCapacity] = useState(clinic.slot_capacity);
   const [template, setTemplate] = useState(clinic.whatsapp_template);
@@ -217,9 +221,13 @@ export function BookingSettingsPage() {
               <div className="bold">كود الدخول عند الباب</div>
               <div className="muted small">كارت QR يفتح صفحة الحجز للمريضة</div>
             </div>
-            <Chip tone="plum">جاهز</Chip>
+            <Button variant="ghost" className="btn-sm" onClick={() => setDoorOpen(true)}>توليد الكود</Button>
           </div>
         </Card>
+
+        <Sheet open={doorOpen} onClose={() => setDoorOpen(false)} title="كود الدخول عند الباب">
+          <DoorCode clinic={clinic} />
+        </Sheet>
 
         <div style={{ marginTop: 16 }}>
           <Button block onClick={async () => {
@@ -229,6 +237,78 @@ export function BookingSettingsPage() {
           }}>حفظ</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** كود الباب: QR على رابط الحجز المنشور، بالاسم و«احجزي من هنا»، وينزل صورة للطباعة. */
+function DoorCode({ clinic }: { clinic: Clinic }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const toast = useToast();
+  const bookingUrl = `${location.origin}${location.pathname}#/guest`;
+
+  async function download() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'كود-الحجز.png';
+    a.click();
+    toast('تم تنزيل الكود');
+  }
+
+  useEffect(() => {
+    (async () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const W = 1200;
+      const H = 1600;
+      canvas.width = W;
+      canvas.height = H;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#f0dbe4';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.textAlign = 'center';
+      ctx.direction = 'rtl';
+      ctx.fillStyle = '#c2185b';
+      ctx.font = '800 62px "Cairo", "Tajawal", system-ui, sans-serif';
+      ctx.fillText(clinic.name || 'العيادة', W / 2, 150);
+      ctx.fillStyle = '#2b1b23';
+      ctx.font = '800 84px "Cairo", "Tajawal", system-ui, sans-serif';
+      ctx.fillText('احجزي من هنا', W / 2, 290);
+      const src = await qrDataUrl(bookingUrl);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = src;
+      });
+      ctx.drawImage(img, W / 2 - 380, 360, 760, 760);
+      ctx.fillStyle = '#6a1b9a';
+      ctx.font = '700 44px "Cairo", "Tajawal", system-ui, sans-serif';
+      ctx.fillText('امسحي الكود بالموبايل واحجزي موعدك', W / 2, 1240);
+      ctx.fillStyle = '#9b8a92';
+      ctx.font = '400 34px "Cairo", "Tajawal", system-ui, sans-serif';
+      if (clinic.address) ctx.fillText(clinic.address, W / 2, 1330);
+      if (clinic.phone) ctx.fillText(formatPhone(clinic.phone), W / 2, 1390);
+    })();
+  }, [clinic]);
+
+  return (
+    <div className="stack">
+      <div className="center bold small">{clinic.name || 'العيادة'}</div>
+      <div className="center" style={{ fontSize: 20, fontWeight: 800 }}>احجزي من هنا</div>
+      <div style={{ border: '1px solid var(--line)', borderRadius: 20, padding: 8 }}>
+        <QrImage text={bookingUrl} size={220} />
+      </div>
+      <div className="muted tiny center" dir="ltr">{bookingUrl}</div>
+      <Button block onClick={download}>تنزيل كود للطباعة</Button>
+      <canvas ref={canvasRef} style={{ display: 'none' }} />
     </div>
   );
 }
