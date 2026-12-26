@@ -1,0 +1,23 @@
+name: fix22
+on:
+  push:
+    paths:
+      - '.github/workflows/fix22.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        env:
+          B64: 'H4sICAo4MGsCA3AyMi5weQC9VM2O0zAQvucphkgrxyIkKkJolW3KgdNeUA8cuViJkzWb2JHtbFuq3IqEeJEVXDhx2DdJ3oZJ0oq0qioQErllfvz92DOirJS2YDbGcZYQAzE6CSuWcxP2CVYE1qyJYzClKi69pQ9cJioVMo9JbbMX14QGmrPUo46jihTrXNeF/bdNCiFFElR3SnJ4A/NUPEBSMGPesZLHbllbnoIVcgMJl5ZrF4zdFDzebqFkOhfyvaoimL2Epll0u27Xfu++tI/tz24H3ef2CdpHjD11XzH2o/0WwTZTumR22eN5U3DazEMEX0AEsi6KBkk6juSrY76n/C6Suu5JOQCnYlmaam5MYLUoPYqqvUkRXPBggpMKUxVsEwHJCr4mPuQMIV/7wAqRy1vLS4O5kR5mP9bGimzzVuG/tL8zJwwH+NtESZADdCUkYopPCDl71UB4WnuiqDnWMfg5CdGDt2c8Ge7gnxyZOI82/Cd/etYXHZqbiklko2O3sNpdXHx/fe3ibz0cS4bnKjIwQaJqaT2cNArPYphFQyGOb8DXwnokUwqFAZPJndJwlRK4OmqiwygbHFn0L+F9zAecAx9mdEBwxbgRtjAY0UCmVQkkCMJahAJDhty4IJUFIcGM8Hg39wgaT5olexA5s3x6gFZ1b/qNOzRN1Iz9U0HHosZG2B9+Vtv+CDracSRxTPkHls/B/SD/RORoyWHrkRU5t/pWWljuGepUWiANou4JdX4BLy1kIFUFAAA='
+        run: |
+          echo "$B64" | base64 -d | gunzip > /tmp/p.py
+          python3 /tmp/p.py
+          git config user.name mahmoud8506
+          git config user.email mahmoud8506@users.noreply.github.com
+          git add -A
+          git commit -m "Patient page footer: clinic address then phone, both from settings"
+          git push
