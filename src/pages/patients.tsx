@@ -208,7 +208,7 @@ export function PatientFilePage({ id }: { id: number }) {
               <div className="bold" style={{ color: 'var(--rose)', fontSize: 18 }}>
                 {canSeeMoney ? money(visits.reduce((sum, visit) => sum + Number(visit.price ?? 0), 0)) : '—'}
               </div>
-              <div className="muted tiny">إجمالي الزيارات</div>
+              <div className="muted tiny">إجمالي المدفوع</div>
             </div>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 14 }}>
@@ -318,17 +318,29 @@ function EditPatientSheet({ open, patient, onClose, onSaved }: { open: boolean; 
   const [phone, setPhone] = useState(patient.phone);
   const [birthYear, setBirthYear] = useState(patient.birth_year ? String(patient.birth_year) : '');
   const [notes, setNotes] = useState(patient.notes);
+  const [fileNo, setFileNo] = useState(String(patient.file_no));
+  const [error, setError] = useState('');
 
   return (
     <Sheet open={open} onClose={onClose} title="تعديل الملف">
       <div className="stack">
         <Field label="الاسم الكامل" value={name} onChange={setName} />
+        <Field label="رقم الملف" value={fileNo} onChange={setFileNo} inputMode="numeric" />
         <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" />
         <Field label="سنة الميلاد" value={birthYear} onChange={setBirthYear} inputMode="numeric" />
         <Field label="ملاحظات" value={notes} onChange={setNotes} />
+        {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
         <Button block onClick={async () => {
-          await patientsRepo.update(patient.id, { name, phone, birth_year: birthYear ? Number(birthYear) : null, notes });
-          await onSaved();
+          setError('');
+          try {
+            await patientsRepo.update(patient.id, {
+              name, phone, file_no: fileNo.trim() || patient.file_no,
+              birth_year: birthYear ? Number(birthYear) : null, notes,
+            });
+            await onSaved();
+          } catch (err) {
+            setError((err as Error).message);
+          }
         }}>حفظ</Button>
       </div>
     </Sheet>

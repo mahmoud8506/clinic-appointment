@@ -16,7 +16,8 @@ export function refLabel(ref: string): string {
 
 export function money(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'بدون سعر';
-  return `${ar(value.toLocaleString('en-US'))} ج.م`;
+  const rounded = Math.round(value * 100) / 100;
+  return `${ar(rounded.toLocaleString('en-US'))} ج.م`;
 }
 
 export const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];

@@ -4,7 +4,7 @@ import {
   type Booking, type BookingRow, type BookingStatus, type Clinic, type Doctor,
   type Patient, type PatientRow, type User, type VisitRow, type VisitType, type WorkHours,
 } from './types';
-import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, todayISO } from '../lib/format';
+import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
 
 async function q<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
   return getDriver().query<T>(sql, params);
@@ -21,9 +21,8 @@ export function hashPassword(password: string): string {
 }
 
 export function formatPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  const latin = digits.length === 11 ? `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}` : digits || phone;
-  return latin.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  // Show the digits exactly as they were entered: no grouping, no padding.
+  return String(phone).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 }
 
 export function ageOf(birthYear: number | null): number | null {
@@ -147,6 +146,13 @@ export const patientsRepo = {
     return Number(rows[0].id);
   },
   async update(id: number, patch: Partial<Patient>): Promise<void> {
+    if (patch.file_no !== undefined && patch.file_no !== null) {
+      const wanted = toLatin(String(patch.file_no).trim());
+      if (!wanted) throw new Error('اكتب رقم الملف');
+      const clash = await q<{ id: number }>('SELECT id FROM patients WHERE file_no = ? AND id != ?', [wanted, id]);
+      if (clash.length) throw new Error('رقم الملف ده مستخدم في ملف تاني — اختر رقماً غيره');
+      await run('UPDATE patients SET file_no = ? WHERE id = ?', [wanted, id]);
+    }
     await run('UPDATE patients SET name = COALESCE(?, name), phone = COALESCE(?, phone), birth_year = ?, notes = COALESCE(?, notes) WHERE id = ?',
       [patch.name ?? null, patch.phone?.replace(/\s/g, '') ?? null, patch.birth_year ?? null, patch.notes ?? null, id]);
   },
