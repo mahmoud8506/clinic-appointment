@@ -75,7 +75,20 @@ export function PortalPage() {
         <div style={{ marginTop: 16 }}>
           <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>
         </div>
-        {clinic.phone ? <div className="muted tiny center" style={{ marginTop: 12 }}>للتواصل مع العيادة: {formatPhone(clinic.phone)}</div> : null}
+        <div className="center" style={{ marginTop: 18 }}>
+          {clinic.address.trim() ? (
+            <div className="muted tiny" style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="pin" size={14} />
+              {clinic.address}
+            </div>
+          ) : null}
+          {clinic.phone.trim() ? (
+            <div className="muted tiny" style={{ marginTop: 6, display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="phone" size={14} />
+              <span dir="ltr">{formatPhone(clinic.phone)}</span>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="تغيير كلمة السر">
