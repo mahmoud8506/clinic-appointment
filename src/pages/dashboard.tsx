@@ -28,6 +28,7 @@ export function DashboardPage() {
   }, [today]);
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
+  const pendingCount = stats.bookings.filter((booking) => booking.status === 'pending').length;
   const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
   const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
 
@@ -37,12 +38,6 @@ export function DashboardPage() {
         title="إدارة العيادة"
         subtitle={`${longDate(today)}${clinic.name ? ` · ${clinic.name}` : ''}`}
         actions={<HeaderActions />}
-        stats={[
-          { value: ar(stats.all), label: 'مواعيد اليوم', onClick: () => navigate('/today') },
-          { value: ar(stats.arrived), label: 'وصلوا العيادة', onClick: () => navigate('/today?only=arrived') },
-          { value: ar(stats.waiting), label: 'في الانتظار', onClick: () => navigate('/today?only=waiting') },
-          ...(canSeeMoney ? [{ value: money(stats.revenue), label: 'إيراد اليوم', small: true, onClick: () => navigate('/revenue') }] : []),
-        ]}
       />
       <div className="screen fab-space">
         <div style={{ padding: '4px 2px 16px' }}>
