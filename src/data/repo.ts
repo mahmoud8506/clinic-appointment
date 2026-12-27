@@ -319,6 +319,19 @@ export const usersRepo = {
   },
 };
 
+
+/**
+ * أرقام الدور المعروضة = ترتيب الطابور الحالي (اللي في الكشف أول واحد).
+ * نفس الحساب في كل الصفحات عشان الرقم يبقى واحد في القائمة وفي مواعيد اليوم.
+ */
+export function queuePositions(rows: Array<{ id: number; status: string }>): Map<number, number> {
+  const inRoom = rows.filter((row) => row.status === 'in_room');
+  const waiting = rows.filter((row) => row.status === 'arrived');
+  const positions = new Map<number, number>();
+  [...inRoom, ...waiting].forEach((row, index) => positions.set(row.id, index + 1));
+  return positions;
+}
+
 export const bookingsRepo = {
   /** How many bookings each day in a range carries, for the agenda day strip. */
   async countsBetween(from: string, to: string): Promise<Record<string, number>> {
@@ -428,7 +441,9 @@ export const bookingsRepo = {
     if (booking.queue_no) return Number(booking.queue_no);
     const max = await q<{ m: number | null }>('SELECT MAX(queue_no) AS m FROM bookings WHERE date = ?', [booking.date]);
     const nextNo = Number(max[0]?.m ?? 0) + 1;
-    await run("UPDATE bookings SET status = 'arrived', queue_no = ? WHERE id = ?", [nextNo, id]);
+    const maxOrder = await q<{ m: number | null }>('SELECT MAX(queue_order) AS m FROM bookings WHERE date = ?', [booking.date]);
+    const nextOrder = Number(maxOrder[0]?.m ?? 0) + 1;
+    await run("UPDATE bookings SET status = 'arrived', queue_no = ?, queue_order = ? WHERE id = ?", [nextNo, nextOrder, id]);
     await notificationsRepo.add('arrival', `وصلت ${booking.patient_name}`, `دور ${nextNo} · ${booking.visit_name}`);
     return nextNo;
   },
@@ -510,12 +525,26 @@ export const bookingsRepo = {
   async moveToRoom(id: number): Promise<void> {
     await run("UPDATE bookings SET status = 'in_room' WHERE id = ?", [id]);
   },
+  /**
+   * ترتيب قائمة الانتظار بالسحب: الأرقام تتكتب من جديد على ترتيب اللي اتسحب.
+   * اللي في الكشف بيفضل الأول، والباقي بالترتيب اللي الموظفة سابته.
+   */
+  async reorderQueue(date: string, orderedIds: number[], actor?: string): Promise<void> {
+    await getDriver().transaction(async () => {
+      let position = 1;
+      for (const id of orderedIds) {
+        await run('UPDATE bookings SET queue_order = ? WHERE id = ? AND date = ?', [position, id, date]);
+        position += 1;
+      }
+    });
+    if (actor) await auditRepo.add(actor, 'ترتيب قائمة الانتظار', 'booking', date, `${orderedIds.length} في الطابور`);
+  },
   async queueOf(date: string): Promise<BookingRow[]> {
     return q<BookingRow>(`
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
       FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
       WHERE b.date = ? AND b.status IN ('arrived','in_room')
-      ORDER BY CASE WHEN b.queue_no IS NULL THEN 1 ELSE 0 END, b.queue_no`, [date]);
+      ORDER BY CASE WHEN b.queue_order IS NULL THEN 1 ELSE 0 END, b.queue_order, b.queue_no, b.id`, [date]);
   },
   /** Next waiting patient after the one in the room. */
   async callNext(date: string): Promise<BookingRow | undefined> {
@@ -523,7 +552,7 @@ export const bookingsRepo = {
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
       FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
       WHERE b.date = ? AND b.status = 'arrived'
-      ORDER BY b.queue_no LIMIT 1`, [date]);
+      ORDER BY CASE WHEN b.queue_order IS NULL THEN 1 ELSE 0 END, b.queue_order, b.queue_no, b.id LIMIT 1`, [date]);
     return rows[0];
   },
 };

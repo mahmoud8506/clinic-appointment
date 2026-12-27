@@ -33,6 +33,7 @@ export async function openDatabase(): Promise<SqlDriver> {
   await repairReversedPeriods(driver);
   await ensureWorkHours(driver);
   await defaultSlotCapacity(driver);
+  await backfillQueueOrder(driver);
 
   return driver;
 }
@@ -97,6 +98,11 @@ async function dropStarterTypes(driver: SqlDriver): Promise<void> {
  * the shape the doctor specified: a letter for the two-hour clinic block, the day
  * of the month, then a counter inside that block (A-27-1, A-27-2, B-27-1).
  */
+/** أي حجز قديم عنده رقم دور من غير ترتيب بياخد نفس رقمه ترتيباً. */
+async function backfillQueueOrder(driver: SqlDriver): Promise<void> {
+  await driver.run('UPDATE bookings SET queue_order = queue_no WHERE queue_order IS NULL AND queue_no IS NOT NULL');
+}
+
 /** سعة الموعد الافتراضية بقت 1: أي عيادة لسه على القديم (2) بترجع لواحد مرة واحدة. */
 async function defaultSlotCapacity(driver: SqlDriver): Promise<void> {
   const done = await driver.query<{ value: number }>("SELECT value FROM counters WHERE name = 'slot_capacity_default'");

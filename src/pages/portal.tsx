@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, formatPhone, patientsRepo, slotsRepo, usersRepo } from '../data/repo';
+import { bookingsRepo, formatPhone, patientsRepo, queuePositions, slotsRepo, usersRepo } from '../data/repo';
 import { STATUS_LABEL, type BookingRow, type Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
@@ -32,6 +32,15 @@ export function PortalPage() {
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const next = upcoming[0];
   const today = todayISO();
+  // رقم الدور اللي بتشوفه المريضة = ترتيب الطابور الحالي (نفس الرقم في قائمة الانتظار)
+  const [queuePos, setQueuePos] = useState<number | null>(null);
+  useEffect(() => {
+    (async () => {
+      if (!next || next.date !== today) { setQueuePos(null); return; }
+      const rows = await bookingsRepo.queueOf(today);
+      setQueuePos(queuePositions(rows).get(next.id) ?? null);
+    })();
+  }, [next?.id, next?.date, next?.status, today]);
 
   // تنبيه قبل الموعد بساعتين — بيظهر والتطبيق مفتوح، وبيبعت إشعار لو المتصفح سامح.
   useEffect(() => {
@@ -72,7 +81,7 @@ export function PortalPage() {
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{next.visit_name}</div>
             <div style={{ opacity: 0.92, marginBottom: 14 }}>{longDate(next.date)} · {clock12(next.time)}</div>
-            {next.queue_no ? <div style={{ marginBottom: 10, fontWeight: 800 }}>دورك {ar(next.queue_no)}</div> : null}
+            {queuePos ? <div style={{ marginBottom: 10, fontWeight: 800 }}>دورك {ar(queuePos)}</div> : null}
             <Button variant="ghost" block onClick={() => navigate(`/pass/${next.id}`)}>كارت الحجز</Button>
             {next.date === today && !next.queue_no ? (
               <div style={{ marginTop: 8 }}>

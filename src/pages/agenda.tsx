@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
+import { bookingsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
@@ -141,6 +141,8 @@ export function TodayPage() {
   // One set drives the counters, the chips and the list: what he counts is what he sees.
   // كل حجز داخل في العدّاد بتاع حالته، فمجموع الحالات = إجمالي اليوم بالظبط
   const scoped = bookings;
+  // رقم الدور اللي بيتعرض = ترتيب الطابور الحالي، نفس الرقم اللي في قائمة الانتظار
+  const bookingPositions = queuePositions(bookings);
   const shown = filter === 'all'
     ? bookings
     : filter === 'soon'
@@ -225,7 +227,7 @@ export function TodayPage() {
                 <div className="ag-row">
                 <div className="ag-side">
                   <b>{clock12(booking.time)}</b>
-                  {booking.queue_no ? <span className="ag-q">دور {ar(booking.queue_no)}</span> : null}
+                  {bookingPositions.has(booking.id) ? <span className="ag-q">دور {ar(bookingPositions.get(booking.id)!)}</span> : null}
                 </div>
                 <button className="ag-body" onClick={() => setActions(booking)}>
                   <div className="ag-name">{booking.patient_name}</div>
@@ -325,16 +327,29 @@ export function TodayPage() {
 export function QueuePage() {
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [busy, setBusy] = useState(false);
+  /** ترتيب المسودة أثناء السحب: بيتحفظ لما الإيد تتشال. */
+  const [order, setOrder] = useState<number[] | null>(null);
+  const [dragId, setDragId] = useState<number | null>(null);
+  const orderRef = useRef<number[]>([]);
+  const rowRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const today = todayISO();
   const toast = useToast();
+  const { session } = useApp();
 
   const load = useCallback(async () => setRows(await bookingsRepo.queueOf(today)), [today]);
   useEffect(() => { load(); }, [load]);
 
   const inRoom = rows.find((row) => row.status === 'in_room');
   const waiting = rows.filter((row) => row.status === 'arrived');
+  const positions = queuePositions(rows);
   const current = inRoom ?? waiting[0];
   const next = waiting.find((row) => row.id !== current?.id);
+
+  const shownOrder = order ?? waiting.map((row) => row.id);
+  const byId = new Map(waiting.map((row) => [row.id, row]));
+  const orderedWaiting = shownOrder.map((id) => byId.get(id)).filter(Boolean) as BookingRow[];
+  /** الرقم في القائمة بعد أي سحب: اللي في الكشف رقمه 1، والباقي وراه بالترتيب. */
+  const numberFor = (id: number) => (inRoom ? 2 : 1) + shownOrder.indexOf(id);
 
   async function completeCurrent() {
     if (!current) return;
@@ -363,6 +378,57 @@ export function QueuePage() {
     toast(`دخل ${following.patient_name}`);
   }
 
+  function startDrag(event: React.PointerEvent<HTMLButtonElement>, id: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    const nextOrder = waiting.map((row) => row.id);
+    orderRef.current = nextOrder;
+    setOrder(nextOrder);
+    setDragId(id);
+  }
+
+  useEffect(() => {
+    if (dragId === null) return;
+    const move = (event: PointerEvent) => {
+      const current = orderRef.current;
+      const from = current.indexOf(dragId);
+      if (from < 0) return;
+      let to = from;
+      current.forEach((id, index) => {
+        const element = rowRefs.current[id];
+        if (!element) return;
+        const box = element.getBoundingClientRect();
+        if (event.clientY >= box.top && event.clientY <= box.bottom) to = index;
+      });
+      if (to === from) return;
+      const nextOrder = [...current];
+      nextOrder.splice(from, 1);
+      nextOrder.splice(to, 0, dragId);
+      orderRef.current = nextOrder;
+      setOrder(nextOrder);
+    };
+    const drop = async () => {
+      const ids = orderRef.current;
+      setDragId(null);
+      setOrder(null);
+      try {
+        await bookingsRepo.reorderQueue(today, [...(inRoom ? [inRoom.id] : []), ...ids], session.name);
+        toast('تم ترتيب الطابور');
+      } catch (err) {
+        toast((err as Error).message);
+      }
+      await load();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', drop);
+    };
+  }, [dragId, today, inRoom, session.name, toast, load]);
+
   return (
     <div>
       <Header title="قائمة الانتظار" subtitle={longDate(today)} onBack backTo="/today" actions={<HeaderActions />} />
@@ -382,7 +448,7 @@ export function QueuePage() {
               <span style={{
                 width: 46, height: 46, borderRadius: 16, background: 'rgba(255,255,255,0.22)',
                 display: 'grid', placeItems: 'center', fontSize: 20, fontWeight: 800,
-              }}>{ar(current.queue_no ?? 1)}</span>
+              }}>{ar(positions.get(current.id) ?? 1)}</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{current.patient_name}</div>
             <div style={{ opacity: 0.9, marginBottom: 14 }}>
@@ -397,7 +463,7 @@ export function QueuePage() {
                   color: '#fff', fontWeight: 800, background: 'rgba(255,255,255,0.12)',
                 }}
               >
-                <span style={{ whiteSpace: 'nowrap' }}>التالي{next?.queue_no ? `: ${ar(next.queue_no)}` : ''}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>التالي{next ? `: ${ar(positions.get(next.id) ?? 2)}` : ''}</span>
               </button>
             </div>
           </div>
@@ -411,24 +477,36 @@ export function QueuePage() {
           </Card>
         )}
 
-        <SectionTitle meta="بالترتيب حسب الحضور">التالي في الدور</SectionTitle>
+        <SectionTitle meta="اسحب من المقبض ترتيبها زي ما تحب">التالي في الدور</SectionTitle>
         <div className="stack">
-          {waiting.filter((row) => row.id !== current?.id).map((row) => (
-            <Card key={row.id} className="tight" onClick={() => navigate(`/patient/${row.patient_id}`)}>
+          {orderedWaiting.map((row) => (
+            <div
+              key={row.id}
+              ref={(element) => { rowRefs.current[row.id] = element; }}
+              className={`card tight q-row${dragId === row.id ? ' q-drag' : ''}`}
+            >
               <div className="row-between">
                 <span className="row" style={{ gap: 10 }}>
+                  <button
+                    className="q-handle"
+                    aria-label={`اسحب ${row.patient_name}`}
+                    onPointerDown={(event) => startDrag(event, row.id)}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <Icon name="menu" size={18} />
+                  </button>
                   <span style={{
                     minWidth: 54, height: 40, borderRadius: 14, display: 'grid', placeItems: 'center', fontWeight: 800,
                     background: 'var(--plum-bg)', color: 'var(--plum)', padding: '0 8px',
-                  }}>دور {row.queue_no ? ar(row.queue_no) : '—'}</span>
-                  <span>
+                  }}>دور {ar(numberFor(row.id))}</span>
+                  <span onClick={() => navigate(`/patient/${row.patient_id}`)}>
                     <span className="bold" style={{ display: 'block' }}>{row.patient_name}</span>
                     <span className="muted small">{row.visit_name} · حضرت {clock12(row.time)}</span>
                   </span>
                 </span>
                 <Chip tone="plum">في الانتظار</Chip>
               </div>
-            </Card>
+            </div>
           ))}
           {rows.length === 0 ? <Card className="center muted">لم يسجل أحد حضوره بعد</Card> : null}
           {rows.length > 0 && !current ? <Card className="center muted">لا يوجد أحد في الانتظار</Card> : null}
@@ -437,5 +515,3 @@ export function QueuePage() {
     </div>
   );
 }
-
-/** Saturday is the first day of the clinic week. */

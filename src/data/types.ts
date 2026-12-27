@@ -93,6 +93,8 @@ export interface Booking {
   time: string;
   status: BookingStatus;
   queue_no: number | null;
+  /** ترتيب الحضور اللي في قائمة الانتظار (بيتغير بالسحب). */
+  queue_order: number | null;
   notes: string;
   price: number | null;
   source: string;
