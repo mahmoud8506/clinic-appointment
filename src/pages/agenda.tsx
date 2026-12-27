@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { auditRepo, bookingsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
+import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
+import { buildCardCanvas, shareCard } from '../ui/patient-card';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
@@ -17,6 +18,7 @@ export function TodayPage() {
       : only === 'soon' ? 'soon'
       : only === 'in_room' ? 'in_room'
       : only === 'done' ? 'done'
+      : only === 'pending' ? 'pending'
       : 'all');
   const soonStatuses: BookingStatus[] = ['booked', 'pending'];
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -36,6 +38,13 @@ export function TodayPage() {
   const [editTime, setEditTime] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editSlots, setEditSlots] = useState<Array<{ time: string; booked: number; capacity: number; full: boolean }>>([]);
+  const [editMonthOpen, setEditMonthOpen] = useState(false);
+  // ترتيب الدور جوه مجموعة «وصلت العيادة»: نفس مسار الحفظ اللي في قائمة الانتظار
+  const [arrDrag, setArrDrag] = useState<number | null>(null);
+  const [arrOrder, setArrOrder] = useState<number[] | null>(null);
+  const arrOrderRef = useRef<number[]>([]);
+  const arrRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const [editCounts, setEditCounts] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
   // تذكير مواعيد بكرة: الرسالة بتتفتح في واتساب وهو اللي يبعتها
   const [tomorrowRows, setTomorrowRows] = useState<BookingRow[]>([]);
@@ -51,8 +60,10 @@ export function TodayPage() {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)).then(setCounts);
-  }, [weekStart, bookings.length]);
+    const first = `${date.slice(0, 7)}-01`;
+    const last = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
+    bookingsRepo.countsBetween(first, addDays(first, last - 1)).then(setCounts);
+  }, [date, bookings.length]);
 
   useEffect(() => {
     visitTypesRepo.list().then((rows) => setTypes(rows.map((row) => ({ id: row.id, name: row.name, minutes: row.minutes }))));
@@ -70,6 +81,86 @@ export function TodayPage() {
       .split('{الوقت}').join(clock12(row.time))
       .split('{الساعة}').join(clock12(row.time))
       .split('{الرقم}').join(row.ref);
+  }
+
+  function startArrDrag(event: React.PointerEvent<HTMLButtonElement>, id: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    const ids = arrivedIds.slice();
+    arrOrderRef.current = ids;
+    setArrOrder(ids);
+    setArrDrag(id);
+  }
+
+  useEffect(() => {
+    if (arrDrag === null) return;
+    const move = (event: PointerEvent) => {
+      const current = arrOrderRef.current;
+      const from = current.indexOf(arrDrag);
+      if (from < 0) return;
+      let to = from;
+      current.forEach((id, index) => {
+        const element = arrRefs.current[id];
+        if (!element) return;
+        const box = element.getBoundingClientRect();
+        if (event.clientY >= box.top && event.clientY <= box.bottom) to = index;
+      });
+      if (to === from) return;
+      const nextOrder = [...current];
+      nextOrder.splice(from, 1);
+      nextOrder.splice(to, 0, arrDrag);
+      arrOrderRef.current = nextOrder;
+      setArrOrder(nextOrder);
+    };
+    const drop = async () => {
+      const ids = arrOrderRef.current;
+      const inRoomRow = bookings.find((row) => row.status === 'in_room');
+      setArrDrag(null);
+      setArrOrder(null);
+      try {
+        await bookingsRepo.reorderQueue(date, [...(inRoomRow ? [inRoomRow.id] : []), ...ids], session?.name);
+        toast('تم ترتيب الدور');
+      } catch (err) {
+        toast((err as Error).message);
+      }
+      await load();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', drop);
+    };
+  }, [arrDrag, date, bookings, session?.name, toast, load]);
+
+  /** تأكيد الحجز: بيتبعت نص التأكيد وكارت الحجز في واتساب، والحجز يبقى «محجوز». */
+  async function confirmBooking(row: BookingRow) {
+    if (!row.patient_phone) { toast('مفيش رقم موبايل للمريضة — ضيفيه من ملفها الأول'); return; }
+    const message = (clinic.whatsapp_template || '')
+      .split('{الاسم}').join(row.patient_name)
+      .split('{اليوم}').join(longDate(row.date))
+      .split('{الوقت}').join(clock12(row.time))
+      .split('{الساعة}').join(clock12(row.time))
+      .split('{الرقم}').join(row.ref);
+    try {
+      const patient = await patientsRepo.get(row.patient_id);
+      if (patient) {
+        const canvas = await buildCardCanvas(clinic, patient, {
+          visit_name: row.visit_name, date: row.date, time: row.time, ref: row.ref, status: row.status,
+        });
+        await shareCard(canvas, patient, message, row.patient_phone);
+      } else {
+        openWhatsApp(row.patient_phone, message);
+      }
+    } catch {
+      openWhatsApp(row.patient_phone, message);
+    }
+    await bookingsRepo.setStatus(row.id, 'booked');
+    await auditRepo.add(session?.name || 'staff', 'تأكيد حجز', 'booking', String(row.id), row.patient_name);
+    toast('الحجز اتأكد');
+    await load();
   }
 
   async function sendReminder(row: BookingRow) {
@@ -96,6 +187,14 @@ export function TodayPage() {
     setEditTime(booking.time);
     setEditNotes(booking.notes ?? '');
   }
+
+  // شريط الأيام في شيت التعديل: نفس شريط الحجز، والأيام اللي فيها مواعيد بنقطة
+  useEffect(() => {
+    if (!edit) return;
+    const first = `${editDate.slice(0, 7)}-01`;
+    const last = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
+    bookingsRepo.countsBetween(first, addDays(first, last - 1)).then(setEditCounts);
+  }, [edit, editDate]);
 
   async function saveEdit() {
     if (!edit) return;
@@ -169,8 +268,29 @@ export function TodayPage() {
   const scoped = bookings;
   // رقم الدور اللي بيتعرض = ترتيب الطابور الحالي، نفس الرقم اللي في قائمة الانتظار
   const bookingPositions = queuePositions(bookings);
+  const GROUP_ORDER: BookingStatus[] = ['pending', 'booked', 'arrived', 'in_room', 'done', 'cancelled'];
+  const positions = queuePositions(bookings);
+  const arrivedRows = bookings.filter((row) => row.status === 'arrived');
+  const arrivedIds = (arrOrder ?? [...arrivedRows]
+    .sort((a, b) => (positions.get(a.id) ?? 99) - (positions.get(b.id) ?? 99))
+    .map((row) => row.id));
   const shown = filter === 'all'
-    ? bookings
+    ? [...bookings].sort((a, b) => {
+        const rank = (status: string) => {
+          const key = status === 'confirmed' ? 'booked' : status === 'no_show' ? 'cancelled' : status;
+          const at = GROUP_ORDER.indexOf(key as BookingStatus);
+          return at < 0 ? GROUP_ORDER.length : at;
+        };
+        const d = rank(a.status) - rank(b.status);
+        if (d !== 0) return d;
+        // جوه «وصلت العيادة» الترتيب هو ترتيب الدور، مش الوقت
+        if (rank(a.status) === GROUP_ORDER.indexOf('arrived')) {
+          const ai = arrivedIds.indexOf(a.id);
+          const bi = arrivedIds.indexOf(b.id);
+          if (ai !== bi) return ai - bi;
+        }
+        return a.time < b.time ? -1 : 1;
+      })
     : filter === 'soon'
       ? bookings.filter((booking) => soonStatuses.includes(booking.status))
       : bookings.filter((booking) => booking.status === filter);
@@ -185,14 +305,19 @@ export function TodayPage() {
     statusCounts[key] = (statusCounts[key] ?? 0) + 1;
   }
   // الشريط: أربع خلايا بس، ومجموعهم = اليوم كله. و«اليوم N» عنوان فوقهم مش خانة.
-  const soonCount = soonStatuses.reduce((sum, status) => sum + (statusCounts[status] ?? 0), 0);
-  // اليوم = مجموع الخلايا الأربعة بالظبط (الحجز الملغي مش داخل في يوم العمل)
-  const dayTotal = soonCount + (statusCounts.arrived ?? 0) + (statusCounts.in_room ?? 0) + (statusCounts.done ?? 0);
+  // الخلايا الأربعة: قيد التنفيذ، محجوز، وصلت العيادة، خلصت — و«في الكشف» مكانه قائمة الانتظار
+  const pendingCount = statusCounts.pending ?? 0;
+  const bookedCount = statusCounts.booked ?? 0;
+  const arrivedCell = statusCounts.arrived ?? 0;
+  const doneCell = statusCounts.done ?? 0;
+  const inRoomCell = statusCounts.in_room ?? 0;
+  const dayTotal = pendingCount + bookedCount + arrivedCell + inRoomCell + doneCell;
   const strip: Array<{ key: string; label: string; value: number; filter: 'all' | 'soon' | BookingStatus }> = [
-    { key: 'soon', label: 'لسه جاي', value: soonCount, filter: 'soon' },
-    { key: 'arrived', label: STATUS_LABEL.arrived, value: statusCounts.arrived ?? 0, filter: 'arrived' },
-    { key: 'in_room', label: STATUS_LABEL.in_room, value: statusCounts.in_room ?? 0, filter: 'in_room' },
-    { key: 'done', label: STATUS_LABEL.done, value: statusCounts.done ?? 0, filter: 'done' },
+    { key: 'pending', label: 'قيد التنفيذ', value: pendingCount, filter: 'pending' },
+    { key: 'booked', label: 'محجوز', value: bookedCount, filter: 'booked' },
+    { key: 'arrived', label: STATUS_LABEL.arrived, value: arrivedCell, filter: 'arrived' },
+    { key: 'in_room', label: STATUS_LABEL.in_room, value: inRoomCell, filter: 'in_room' },
+    { key: 'done', label: STATUS_LABEL.done, value: doneCell, filter: 'done' },
   ];
   return (
     <div>
@@ -203,7 +328,6 @@ export function TodayPage() {
         backTo="/dashboard"
         link={<button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>}
         actions={<>
-          <button className="icon-btn plain" onClick={() => navigate('/scan')} aria-label="مسح الكارت"><Icon name="qr" size={18} /></button>
           <button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button>
           <HeaderActions />
         </>}
@@ -232,12 +356,15 @@ export function TodayPage() {
               <Icon name="plus" size={17} />
               <span>إضافة موعد</span>
             </button>
+            <button className="qic qic-print" aria-label="مسح الكارت" onClick={() => navigate('/scan')}>
+              <Icon name="qr" size={17} />
+            </button>
             <button className="qic qic-print" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
               <Icon name="printer" size={17} />
             </button>
           </div>
         </div>
-        <div className="ag-stats-row">
+        <div className="ag-stats-row five">
           {strip.map((cell) => (
             <button
               key={cell.key}
@@ -259,10 +386,21 @@ export function TodayPage() {
         ) : null}
 
         <div className="ag-list">
-          {shown.map((booking) => {
+          {shown.map((booking, index) => {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
+            const prevStatus = index > 0 ? norm(shown[index - 1].status) : null;
+            const startsGroup = filter === 'all' && norm(booking.status) !== prevStatus;
             return (
-              <div key={booking.id} className={`ag-card st-${booking.status}`}>
+              <div key={booking.id}>
+              {startsGroup ? (
+                <SectionTitle meta={`${ar(shown.filter((row) => norm(row.status) === norm(booking.status)).length)}`}>
+                  {STATUS_LABEL[norm(booking.status)]}
+                </SectionTitle>
+              ) : null}
+              <div
+                className={`ag-card st-${booking.status}${arrDrag === booking.id ? ' q-drag' : ''}`}
+                ref={(element) => { arrRefs.current[booking.id] = element; }}
+              >
                 <div className="ag-row">
                 <div className="ag-side">
                   <b>{clock12(booking.time)}</b>
@@ -281,6 +419,17 @@ export function TodayPage() {
                     {nextStep(booking)!.label}
                   </button>
                 ) : null}
+                {/* طلب لسه قيد التنفيذ: أيقونة واتس تفتح بيزنس برسالة التأكيد وكارت الحجز */}
+                {booking.status === 'arrived' && canEdit ? (
+                  <button className="ag-grip" onPointerDown={(event) => startArrDrag(event, booking.id)} aria-label="تغيير الدور">
+                    <Icon name="grip" size={16} />
+                  </button>
+                ) : null}
+                {booking.status === 'pending' && canEdit ? (
+                  <button className="ag-wa" onClick={() => confirmBooking(booking)} aria-label="تأكيد الحجز وإرسال الكارت">
+                    <Icon name="whatsapp" size={17} />
+                  </button>
+                ) : null}
                 {/* السهم وحده بيفتح ملف المريضة — باقي الكارت مابيعملش حاجة */}
                 <div className="ag-tools">
                   <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
@@ -289,15 +438,14 @@ export function TodayPage() {
                 </div>
                 </div>
               </div>
+              </div>
             );
           })}
           {shown.length === 0 ? (
             <Card className="center muted">
-              {filter === 'all'
-                ? (date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم')
-                : filter === 'soon'
-                  ? 'لا يوجد أحد لسه جاي في هذا اليوم'
-                  : `لا يوجد أحد بحالة «${STATUS_LABEL[filter as BookingStatus]}» في هذا اليوم`}
+              {filter === 'all' || filter === 'soon'
+                ? 'لا توجد حجوزات في هذا اليوم'
+                : `لا توجد حجوزات ${STATUS_LABEL[filter as BookingStatus]} في هذا اليوم`}
             </Card>
           ) : null}
         </div>
@@ -335,7 +483,18 @@ export function TodayPage() {
                 ))}
               </div>
             </div>
-            <Field label="اليوم" value={editDate} onChange={setEditDate} type="date" />
+            <div>
+              <div className="muted small" style={{ marginBottom: 6 }}>اليوم</div>
+              <DayStrip
+                date={editDate}
+                weekStart={startOfWeek(editDate)}
+                counts={editCounts}
+                onPick={setEditDate}
+                onShiftWeek={(days) => setEditDate(addDays(editDate, days))}
+                onShiftMonth={(delta) => setEditDate(shiftMonth(editDate, delta))}
+                onMonthOpen={() => setEditMonthOpen(true)}
+              />
+            </div>
             <div>
               <div className="muted small" style={{ marginBottom: 6 }}>الوقت</div>
               <div className="wrap" style={{ justifyContent: 'flex-start' }}>
@@ -347,6 +506,10 @@ export function TodayPage() {
             <Field label="ملاحظات (اختياري)" value={editNotes} onChange={setEditNotes} placeholder="مثال: أول زيارة" />
             <Button block onClick={saveEdit} disabled={saving || !editTime}>{saving ? 'جارٍ الحفظ…' : 'حفظ التعديل'}</Button>
           </div>
+        </Sheet>
+
+        <Sheet open={editMonthOpen} onClose={() => setEditMonthOpen(false)} title="اختاري يوماً">
+          <MonthGrid value={editDate} onPick={(day) => { setEditDate(day); setEditMonthOpen(false); }} />
         </Sheet>
 
         <Sheet open={remindOpen} onClose={() => setRemindOpen(false)} title="تذكير مواعيد بكرة">

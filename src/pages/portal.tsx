@@ -6,7 +6,8 @@ import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { PatientCardView } from '../ui/patient-card';
-import { ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate, todayISO } from '../lib/format';
+import { addDays, ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate, todayISO } from '../lib/format';
+import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
 export function PortalPage() {
   const { session, clinic } = useApp();
@@ -188,6 +189,7 @@ function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => P
   const [slots, setSlots] = useState<Array<{ time: string; full: boolean }>>([]);
   const [time, setTime] = useState('');
   const [error, setError] = useState('');
+  const [monthOpen, setMonthOpen] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -203,13 +205,15 @@ function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => P
 
   return (
     <div className="stack">
-      <div className="wrap">
-        {days.map((day) => (
-          <button key={day.date} className={`seg-item ${date === day.date ? 'active' : ''}`} onClick={() => setDate(day.date)}>
-            {shortDate(day.date)}
-          </button>
-        ))}
-      </div>
+      <DayStrip
+        date={date}
+        weekStart={startOfWeek(date)}
+        counts={Object.fromEntries(days.filter((day) => day.free > 0).map((day) => [day.date, 1]))}
+        onPick={setDate}
+        onShiftWeek={(step) => setDate(addDays(date, step))}
+        onShiftMonth={(delta) => setDate(shiftMonth(date, delta))}
+        onMonthOpen={() => setMonthOpen(true)}
+      />
       <div className="wrap">
         {slots.map((slot) => (
           <button
@@ -222,6 +226,9 @@ function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => P
           </button>
         ))}
       </div>
+      <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختاري يوماً">
+        <MonthGrid value={date} onPick={(day) => { setDate(day); setMonthOpen(false); }} />
+      </Sheet>
       {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
       <Button block disabled={!date || !time} onClick={async () => {
         setError('');

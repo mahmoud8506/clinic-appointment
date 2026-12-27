@@ -8,7 +8,7 @@ import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView } from '../ui/patient-card';
-import { ar, addDays, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
+import { ar, addDays, clock12, longDate, money, parseISO, shortDate, toLatin, todayISO } from '../lib/format';
 import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
@@ -83,7 +83,9 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
   }, [typeId]);
 
   useEffect(() => {
-    bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)).then(setDayCounts);
+    const first = `${date.slice(0, 7)}-01`;
+    const last = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
+    bookingsRepo.countsBetween(first, addDays(first, last - 1)).then(setDayCounts);
   }, [weekStart, date]);
 
   useEffect(() => {
@@ -127,7 +129,9 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
       ? current
       : (result.slots.find((slot) => !slot.full)?.time ?? '')));
     setDays(await slotsRepo.upcomingDays(14, typeId));
-    setDayCounts(await bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)));
+    const first = `${date.slice(0, 7)}-01`;
+    const last = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
+    setDayCounts(await bookingsRepo.countsBetween(first, addDays(first, last - 1)));
   }
 
   async function confirm() {

@@ -10,7 +10,7 @@ import type { PageId } from '../lib/permissions';
 
 /** Four tiles, one row — أنواع الزيارة lives on the doctors page, الصلاحيات inside الإعدادات. */
 const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose' | 'plum' | 'green'; page: PageId }> = [
-  { icon: 'calendar', label: 'مواعيد العمل', to: '/settings-hours', tone: 'plum', page: 'settings' },
+  { icon: 'clipboard', label: 'طلبات قيد التنفيذ', to: '/today?only=pending', tone: 'plum', page: 'today' },
   { icon: 'users', label: 'ملف المرضى', to: '/patients', tone: 'rose', page: 'patients' },
   { icon: 'settings', label: 'الإعدادات', to: '/settings', tone: 'plum', page: 'settings' },
   { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green', page: 'revenue' },
@@ -72,7 +72,12 @@ export function DashboardPage() {
                 }}>
                   <Icon name={item.icon} size={21} />
                 </span>
-                <span className="bold shortcut-label">{item.label}</span>
+                <span className="bold shortcut-label">
+                  {item.label}
+                  {item.to === '/today?only=pending' && (stats.byStatus.pending ?? 0) > 0
+                    ? <b className="tile-badge">{ar(stats.byStatus.pending ?? 0)}</b>
+                    : null}
+                </span>
               </div>
             </button>
           ))}

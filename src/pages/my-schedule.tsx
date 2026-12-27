@@ -26,8 +26,8 @@ export function MySchedulePage() {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
-  const from = mode === 'week' ? weekStart : `${date.slice(0, 7)}-01`;
-  const to = mode === 'week' ? addDays(weekStart, 6) : addDays(`${date.slice(0, 7)}-01`, 40);
+  const from = `${date.slice(0, 7)}-01`;
+  const to = addDays(from, 40);
 
   const load = useCallback(async () => {
     setEvents(await personalRepo.between(from, to));

@@ -4,11 +4,16 @@ import { ar } from '../lib/format';
 import { STATUS_COLOR, STATUS_LABEL, STATUS_TONE, type BookingStatus } from '../data/types';
 import { qrDataUrl } from '../lib/qr';
 
+/**
+ * الهيدر واحد في كل الصفحات: العنوان والتاريخ على سطر واحد لكل واحد فيهم،
+ * وعلى الشمال أيقونتين بس — الإشعارات والخروج. الرجوع من زرار الموبايل نفسه.
+ */
 export function Header({
-  title, subtitle, onBack, backTo = '/dashboard', actions, link, stats,
+  title, subtitle, onBack, backTo = '/dashboard', actions, stats,
 }: {
   title: string;
   subtitle?: string;
+  /** بتتقبل للتوافق مع الصفحات القديمة، ومش بتترسم. */
   onBack?: boolean;
   backTo?: string;
   actions?: ReactNode;
@@ -30,7 +35,6 @@ export function Header({
               <Icon name="back" size={18} />
             </button>
           ) : null}
-          {link}
           {actions}
         </div>
       </div>

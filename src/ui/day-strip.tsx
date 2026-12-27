@@ -37,14 +37,17 @@ export function DayStrip({
   onMonthOpen: () => void;
 }) {
   const today = todayISO();
-  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  // الشريط بيحمل أيام الشهر كله، وبيتزحلق أفقياً لحد أي يوم فيه
+  const firstOfMonth = `${date.slice(0, 7)}-01`;
+  const monthDays = new Date(parseISO(firstOfMonth).getFullYear(), parseISO(firstOfMonth).getMonth() + 1, 0).getDate();
+  const week = Array.from({ length: monthDays }, (_, i) => addDays(firstOfMonth, i));
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   // اليوم المختار يفضل ظاهر في الشريط أول ما يفتح وبعد أي حركة
   useEffect(() => {
     const active = stripRef.current?.querySelector('.ag-day.active') as HTMLElement | null;
     active?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [date, weekStart]);
+  }, [date]);
   return (
     <>
       <div className="ag-month">
