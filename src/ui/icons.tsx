@@ -12,15 +12,15 @@ const paths: Record<string, JSX.Element> = {
    * ونقط، عشان الوزن البصري يساوي أيقونات المرضى والإيراد والإعدادات.
    */
   calendar: (<>
-    <rect x="3.9" y="5" width="16.2" height="15.4" rx="3.6" />
-    <rect x="3.9" y="5" width="16.2" height="4.2" rx="3.2" fill="currentColor" stroke="none" />
-    <path d="M8 3v3.4M16 3v3.4" />
-    <path d="M7.9 14h.01M12 14h.01M16.1 14h.01M7.9 17.2h.01M12 17.2h.01" />
+    <rect x="4.4" y="5.6" width="15.2" height="14.2" rx="3.4" />
+    <rect x="4.4" y="5.6" width="15.2" height="4" rx="3" fill="currentColor" stroke="none" />
+    <path d="M8.4 3.9v3.2M15.6 3.9v3.2" />
+    <path d="M8.3 13.9h.01M12 13.9h.01M15.7 13.9h.01M8.3 16.9h.01M12 16.9h.01" />
   </>),
   clock: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
-  users: (<><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 11a3 3 0 1 0 0-6" /><path d="M18 20a5 5 0 0 0-3-4.6" /></>),
-  chart: (<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>),
-  settings: (<><circle cx="12" cy="12" r="3" /><path d="M4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4" /></>),
+  users: (<><circle cx="9" cy="7.8" r="3.5" /><path d="M3 20.4a6 6 0 0 1 12 0" /><path d="M16.2 11a3.2 3.2 0 1 0 0-6.4" /><path d="M18.6 20.4a5.2 5.2 0 0 0-3.2-4.9" /></>),
+  chart: (<><path d="M5.5 19.5V10M11 19.5V4.5M16.5 19.5v-6.5M19.5 19.5H4" /></>),
+  settings: (<><circle cx="12" cy="12" r="3.2" /><path d="M3.5 12h2.1M18.4 12h2.1M12 3.5v2.1M12 18.4v2.1M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18" /></>),
   qr: (<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M14 14h3v3h-3zM20 14v.01M20 20v.01M14 20v.01" /></>),
   eye: (<><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z" /><circle cx="12" cy="12" r="2.6" /></>),
   eyeOff: (<><path d="M3 3l18 18" /><path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3 3.5" /><path d="M6.3 7.9A17 17 0 0 0 2 12s3.6 6 10 6a9.7 9.7 0 0 0 3.4-.6" /></>),
