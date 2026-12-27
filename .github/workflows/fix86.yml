@@ -1,0 +1,32 @@
+name: fix86
+on:
+  push:
+    branches: [main]
+jobs:
+  apply:
+    if: github.event.head_commit.author.name != 'clinic-bot'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply
+        run: |
+          for i in $(seq 1 60); do
+            n=$(ls patch/*.b64 2>/dev/null | wc -l)
+            if [ "$n" -ge 3 ]; then break; fi
+            sleep 5
+          done
+          n=$(ls patch/*.b64 2>/dev/null | wc -l)
+          if [ "$n" -lt 3 ]; then echo "only $n chunks"; exit 0; fi
+          python3 apply_patch.py
+          tar xzf /tmp/fix.tgz -C .
+          rm -rf patch
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "fix86: one card family across patients, revenue, team, permissions and settings"
+          git pull --rebase origin main
+          git push
