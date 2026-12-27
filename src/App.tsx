@@ -7,6 +7,7 @@ import { databaseFile } from './data/db';
 import { backupsRepo } from './data/backups';
 import { clearSession, currentSession, type Session } from './auth';
 import { navigate, segments, useRoute } from './router';
+import { IS_PATIENT_APP } from './lib/variant';
 import { Sheet, ToastProvider, useToast } from './ui/components';
 import { Icon } from './ui/icons';
 import type { Clinic } from './data/types';
@@ -92,7 +93,7 @@ function BellButton({ onClick }: { onClick: () => void }) {
 
 /** The first page this role is still allowed to open. */
 function homeFor(role: Session['role'], perms: Record<PageId, Perm>): string {
-  if (role === 'patient') return '/portal';
+  if (role === 'patient' || IS_PATIENT_APP) return '/portal';
   const order: Array<[PageId, string]> = role === 'secretary'
     ? [['today', '/today'], ['queue', '/queue'], ['patients', '/patients'], ['booking', '/booking']]
     : [['dashboard', '/dashboard'], ['today', '/today'], ['queue', '/queue'], ['patients', '/patients'], ['revenue', '/revenue'], ['settings', '/settings']];
@@ -102,6 +103,8 @@ function homeFor(role: Session['role'], perms: Record<PageId, Perm>): string {
 
 function allowed(role: Session['role'], route: string, perms: Record<PageId, Perm>): boolean {
   const [head] = segments(route);
+  // نسخة المريضة: مفيش أي شاشة من شاشات العيادة، حتى لو حد كتب اللينك بإيده
+  if (IS_PATIENT_APP) return ['portal', 'pass', 'booking', 'account', 'login'].includes(head ?? '');
   if (role === 'patient') return ['portal', 'pass', 'booking', 'account'].includes(head ?? '');
   return allows(perms, pageOfRoute(head ?? 'dashboard'), 'view');
 }

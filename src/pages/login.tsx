@@ -3,6 +3,7 @@ import { signInPatient, signInStaff, type Session } from '../auth';
 import { patientsRepo, usersRepo } from '../data/repo';
 import type { Clinic } from '../data/types';
 import { navigate } from '../router';
+import { IS_PATIENT_APP } from '../lib/variant';
 import { Button, Card, Chip, Field, Sheet, Tabs, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
 
@@ -33,7 +34,7 @@ ${words.slice(mid).join(' ')}`;
 }
 
 export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: (session: Session) => void }) {
-  const [tab, setTab] = useState<'staff' | 'patient'>('staff');
+  const [tab, setTab] = useState<'staff' | 'patient'>(IS_PATIENT_APP ? 'patient' : 'staff');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
@@ -90,7 +91,9 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
         <Tabs
           value={tab}
           onChange={(value) => { setTab(value); setError(''); }}
-          items={[{ value: 'staff', label: 'دخول الفريق' }, { value: 'patient', label: 'دخول المريضة' }]}
+          items={IS_PATIENT_APP
+            ? [{ value: 'patient', label: 'دخول المريضة' }]
+            : [{ value: 'staff', label: 'دخول الفريق' }, { value: 'patient', label: 'دخول المريضة' }]}
         />
 
         <div className="stack" style={{ marginTop: 16 }}>
