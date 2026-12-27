@@ -5,7 +5,7 @@ import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Card, Header, RefBadge, SectionTitle, StatusChip } from '../ui/components';
 import { Icon, type IconName } from '../ui/icons';
-import { ar, clock12, longDate, money, shortDate, todayISO } from '../lib/format';
+import { ar, clock12, longDate, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
 
 /** Four tiles, one row — أنواع الزيارة lives on the doctors page, الصلاحيات inside الإعدادات. */
@@ -17,7 +17,7 @@ const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose'
 ];
 
 export function DashboardPage() {
-  const { clinic, session, canSeeMoney, can, openBell } = useApp();
+  const { clinic, session, can } = useApp();
   const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; bookings: BookingRow[] }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [] });
   const [recent, setRecent] = useState<BookingRow[]>([]);
   const today = todayISO();
@@ -40,8 +40,28 @@ export function DashboardPage() {
         actions={<HeaderActions />}
       />
       <div className="screen fab-space">
-        <div style={{ padding: '4px 2px 16px' }}>
+        <div style={{ padding: '4px 2px 12px' }}>
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
+        </div>
+
+        {/* أرقام اليوم كروت في الصفحة، وكل كارت بيفتح قائمته */}
+        <div className="grid2" style={{ marginBottom: 6 }}>
+          <button className="stat" onClick={() => navigate('/today')}>
+            <div className="stat-value">{ar(stats.all)}</div>
+            <div className="stat-label">مواعيد اليوم</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
+            <div className="stat-value">{ar(stats.arrived)}</div>
+            <div className="stat-label">وصلوا العيادة</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
+            <div className="stat-value">{ar(stats.waiting)}</div>
+            <div className="stat-label">في الانتظار</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today')}>
+            <div className="stat-value">{ar(pendingCount)}</div>
+            <div className="stat-label">قيد التنفيذ</div>
+          </button>
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>
