@@ -462,3 +462,7 @@ a { color: inherit; text-decoration: none; }
 .ag-card.st-in_room { border-inline-start-color: #1565c0; }
 .ag-card.st-done, .ag-card.st-no_show { border-inline-start-color: #9e9499; }
 .ag-card.st-cancelled { border-inline-start-color: #c62828; }
+
+.ag-tools { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.ag-body { min-width: 0; }
+.ag-name { overflow-wrap: anywhere; }

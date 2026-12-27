@@ -90,37 +90,13 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* الأربعة المطلوبة: اليوم، وصلت العيادة، في الكشف، خلصت */}
-        <div className="ag-stats4">
-          <div className="stat">
-            <div className="stat-value">{ar(bookings.length)}</div>
-            <div className="stat-label">اليوم</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value">{ar(bookings.filter((b) => ['arrived', 'in_room', 'done'].includes(b.status)).length)}</div>
-            <div className="stat-label">وصلت العيادة</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value">{ar(bookings.filter((b) => b.status === 'in_room').length)}</div>
-            <div className="stat-label">في الكشف</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value">{ar(bookings.filter((b) => b.status === 'done').length)}</div>
-            <div className="stat-label">خلصت</div>
-          </div>
+        {/* اليوم مع كل حالة موجودة، فالأرقام بتجمع على إجمالي اليوم */}
+        <div className="ag-stats-row">
+          <div className="ag-stat"><b>{ar(bookings.length)}</b><span>اليوم</span></div>
+          {COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0).map((status) => (
+            <div className="ag-stat" key={status}><b>{ar(statusCounts[status] ?? 0)}</b><span>{STATUS_LABEL[status]}</span></div>
+          ))}
         </div>
-
-        {chips.filter((chip) => !['all', 'pending', 'arrived', 'in_room'].includes(chip.key)).length ? (
-          <div className="wrap" style={{ justifyContent: 'flex-start', marginBottom: 6 }}>
-            {chips
-              .filter((chip) => !['all', 'pending', 'arrived', 'in_room'].includes(chip.key))
-              .map((chip) => (
-                <button key={chip.key} className="chip chip-plum tiny" onClick={() => setFilter(chip.key)}>
-                  {chip.label} {ar(chip.count)}
-                </button>
-              ))}
-          </div>
-        ) : null}
 
         <div className="ag-filters">
           {chips.map((chip) => (
@@ -161,12 +137,14 @@ export function TodayPage() {
                   <button className="ag-arrive" onClick={() => arrive(booking.id)}>حضور</button>
                 )}
                 {/* السهم وحده بيفتح ملف المريضة — باقي الكارت مابيعملش حاجة */}
-                <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
-                  <Icon name="back" size={16} />
-                </button>
-                <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكارت" title="مسح الكارت">
-                  <Icon name="qr" size={14} />
-                </button>
+                <div className="ag-tools">
+                  <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
+                    <Icon name="back" size={16} />
+                  </button>
+                  <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكارت" title="مسح الكارت">
+                    <Icon name="qr" size={14} />
+                  </button>
+                </div>
                 </div>
               </div>
             );
