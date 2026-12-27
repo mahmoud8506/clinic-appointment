@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { auditRepo, clearClinicData, clinicRepo, hoursRepo } from '../data/repo';
+import { auditRepo, clearClinicData, clinicRepo, hoursRepo, zeroDatabase } from '../data/repo';
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
@@ -20,6 +20,7 @@ export function SettingsPage() {
   const { clinic } = useApp();
   const toast = useToast();
   const [wipeOpen, setWipeOpen] = useState(false);
+  const [zeroOpen, setZeroOpen] = useState(false);
   return (
     <div>
       <Header title="إعدادات العيادة" onBack backTo="/dashboard" actions={<HeaderActions />} />
@@ -59,9 +60,21 @@ export function SettingsPage() {
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
           <RowLink icon="trash" title="مسح الحجوزات والزيارات" subtitle="يمسح الحجوزات وحالاتها والزيارات والإيراد — ملفات المرضى تفضل" onClick={() => setWipeOpen(true)} />
+          <RowLink icon="alert" title="تصفير قاعدة البيانات" subtitle="يمسح كل حاجة: المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setZeroOpen(true)} />
           <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة" onClick={() => navigate('/team')} />
           <RowLink icon="lock" title="الصلاحيات" subtitle="عرض وإخفاء وإضافة وتعديل لكل صفحة" onClick={() => navigate('/permissions')} />
         </Card>
+
+        <Sheet open={zeroOpen} onClose={() => setZeroOpen(false)} title="تصفير قاعدة البيانات">
+          <div className="stack">
+            <div className="notice">
+              <Icon name="alert" size={16} />
+              هيتشال كل حاجة: ملفات المرضى وحساباتهم والحجوزات وحالاتها والزيارات والمدفوعات والإشعارات وسجل التغييرات. بيانات العيادة وساعات العمل وأنواع الزيارة والخدمات وحسابات الفريق بتفضل.
+            </div>
+            <Button variant="primary" block onClick={async () => { await zeroDatabase(); setZeroOpen(false); toast('اتصفّرت قاعدة البيانات'); }}>امسح كل حاجة</Button>
+            <Button variant="ghost" block onClick={() => setZeroOpen(false)}>إلغاء</Button>
+          </div>
+        </Sheet>
 
         <Sheet open={wipeOpen} onClose={() => setWipeOpen(false)} title="مسح البيانات التجريبية">
           <div className="stack">

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
 import { ar } from '../lib/format';
-import { STATUS_LABEL, STATUS_TONE, type BookingStatus } from '../data/types';
+import { STATUS_COLOR, STATUS_LABEL, STATUS_TONE, type BookingStatus } from '../data/types';
 import { qrDataUrl } from '../lib/qr';
 
 export function Header({
@@ -70,7 +70,7 @@ export function RefBadge({ value }: { value: string }) {
 }
 
 export function StatusChip({ status }: { status: BookingStatus }) {
-  return <span className={`chip chip-${STATUS_TONE[status]}`}>{STATUS_LABEL[status]}</span>;
+  return <span className={`chip c-${STATUS_COLOR[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
 export function Button({

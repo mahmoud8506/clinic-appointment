@@ -802,3 +802,17 @@ export async function clearClinicData(): Promise<void> {
   }
   await run("DELETE FROM sqlite_sequence WHERE name IN ('payments','visit_items','booking_items','visits','bookings')");
 }
+
+
+/**
+ * تصفير قاعدة البيانات: مفيش حجوزات ولا حالات ولا زيارات ولا ملفات مرضى.
+ * إعدادات العيادة وساعات العمل وأنواع الزيارة والخدمات وحسابات الفريق بتفضل.
+ */
+export async function zeroDatabase(): Promise<void> {
+  for (const table of ['payments', 'visit_items', 'booking_items', 'visits', 'bookings', 'notifications', 'audit_log']) {
+    await run(`DELETE FROM ${table}`);
+  }
+  await run("DELETE FROM users WHERE role = 'patient'");
+  await run('DELETE FROM patients');
+  await run("DELETE FROM sqlite_sequence WHERE name IN ('payments','visit_items','booking_items','visits','bookings','patients')");
+}

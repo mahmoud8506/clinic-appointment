@@ -154,6 +154,20 @@ export const STATUS_FLOW: BookingStatus[] = ['pending', 'booked', 'arrived', 'in
 /** كل حالة ممكن تظهر على حجز — كل واحدة ليها عدّاد، ومجموعهم = الكل. */
 export const COUNTER_ORDER: BookingStatus[] = ['pending', 'booked', 'confirmed', 'arrived', 'in_room', 'done', 'no_show', 'cancelled'];
 
+/**
+ * الحالات ثابتة في التطبيق: الاسم واللون والترتيب — مش صفوف في قاعدة البيانات.
+ */
+export const STATUS_COLOR: Record<BookingStatus, 'pink' | 'purple' | 'green' | 'blue' | 'grey' | 'red'> = {
+  pending: 'pink',
+  booked: 'purple',
+  confirmed: 'purple',
+  arrived: 'green',
+  in_room: 'blue',
+  done: 'grey',
+  no_show: 'grey',
+  cancelled: 'red',
+};
+
 export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'muted'> = {
   pending: 'rose',
   booked: 'plum',

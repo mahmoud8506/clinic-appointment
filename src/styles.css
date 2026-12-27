@@ -448,3 +448,17 @@ a { color: inherit; text-decoration: none; }
 .ag-stats4 .stat { padding: 12px 4px; }
 .ag-stats4 .stat-value { font-size: 20px; }
 .ag-stats4 .stat-label { font-size: 10.5px; }
+
+/* ألوان الحالات الستة: وردي، بنفسجي، أخضر، أزرق، رمادي، أحمر */
+.chip.c-pink { background: #fce8ef; color: #c2185b; }
+.chip.c-purple { background: #f3e9fb; color: #6a1b9a; }
+.chip.c-green { background: #e8f5e9; color: #2e7d32; }
+.chip.c-blue { background: #e3f0fb; color: #1565c0; }
+.chip.c-grey { background: #f1eef0; color: #6f6469; }
+.chip.c-red { background: #fdeaea; color: #c62828; }
+.ag-card.st-pending, .ag-card.st-confirmed { border-inline-start-color: #c2185b; }
+.ag-card.st-booked { border-inline-start-color: #6a1b9a; }
+.ag-card.st-arrived { border-inline-start-color: #2e7d32; }
+.ag-card.st-in_room { border-inline-start-color: #1565c0; }
+.ag-card.st-done, .ag-card.st-no_show { border-inline-start-color: #9e9499; }
+.ag-card.st-cancelled { border-inline-start-color: #c62828; }
