@@ -133,7 +133,7 @@ export function PortalPage() {
                   toast('تم تنزيل الكارت');
                 } catch (err) { toast((err as Error).message); }
               }}><Icon name="download" size={18} /></button>
-              <button className="icon-btn" aria-label="تعديل الموعد" onClick={() => setMoveOpen(true)}>
+              <button className="icon-btn" aria-label="تغيير الموعد" onClick={() => setMoveOpen(true)}>
                 <Icon name="calendar" size={18} />
               </button>
               <button className="icon-btn danger" aria-label="حذف الموعد" onClick={() => setDeleteOpen(true)}>
@@ -211,7 +211,7 @@ export function PortalPage() {
         </div>
       </Sheet>
 
-      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تعديل الموعد">
+      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تغيير الموعد">
         {next ? <MoveBooking booking={next} onDone={async () => { setMoveOpen(false); await load(); }} /> : null}
       </Sheet>
 

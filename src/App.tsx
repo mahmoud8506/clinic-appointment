@@ -175,7 +175,7 @@ function BellSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div key={item.id} className="card tight" style={{ background: item.is_read ? '#fff' : '#fff4f8' }}>
             <div className="row-between">
               <span className="bold">{item.title}</span>
-              <span className="muted tiny">{new Date(item.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span>
+              <span className="muted tiny" dir="ltr">{new Date(item.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
             </div>
             {item.body ? <div className="muted small">{item.body}</div> : null}
           </div>

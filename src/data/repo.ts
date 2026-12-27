@@ -5,7 +5,7 @@ import {
   type Patient, type PatientRow, type PersonalEventRow, type Service, type User, type VisitRow, type VisitType, type WorkHours,
 } from './types';
 import { DEFAULT_PERMS, type PageId, type Perm, type PermRole } from '../lib/permissions';
-import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
+import { addDays, clock12, isoOf, longDate, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
 import { decryptText, encryptText, generatePassword } from '../lib/secret';
 
 async function q<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
@@ -26,8 +26,7 @@ export function formatPhone(phone: string): string {
   // One formatter for every phone number in the app: strip whatever grouping was
   // typed or stored, keep the digits in order, and render them as one unbroken
   // run so RTL text cannot reorder them.
-  const digits = String(phone).replace(/\D/g, '');
-  return digits.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  return String(phone).replace(/[^0-9]/g, '');
 }
 
 export function ageOf(birthYear: number | null): number | null {
@@ -891,7 +890,7 @@ export const patientNotifsRepo = {
       const when = new Date(`${b.date}T${b.time}:00`);
       const reminderAt = when.getTime() - 120 * 60 * 1000;
       const now = Date.now();
-      const line = `${b.visit_name} · ${b.date} · ${b.time}`;
+      const line = `${b.visit_name} · ${longDate(b.date)} · ${clock12(b.time)}`;
       if (b.status !== 'pending') {
         fresh.push(...await once(patientId, b.id, 'confirm',
           'العيادة أكدت حجزك',
