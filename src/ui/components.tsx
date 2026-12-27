@@ -5,7 +5,7 @@ import { STATUS_LABEL, STATUS_TONE, type BookingStatus } from '../data/types';
 import { qrDataUrl } from '../lib/qr';
 
 export function Header({
-  title, subtitle, onBack, backTo = '/dashboard', actions, link,
+  title, subtitle, onBack, backTo = '/dashboard', actions, link, stats,
 }: {
   title: string;
   subtitle?: string;
@@ -13,20 +13,39 @@ export function Header({
   backTo?: string;
   actions?: ReactNode;
   link?: ReactNode;
+  /** The page's own numbers, in the same tiles on every screen. */
+  stats?: Array<{ value: string; label: string; small?: boolean; onClick?: () => void }>;
 }) {
   return (
-    <div className="hdr">
-      {onBack ? (
-        <button className="hdr-back" onClick={() => (backTo ? (location.hash = backTo) : history.back())} aria-label="رجوع">
-          <Icon name="back" size={22} />
-        </button>
-      ) : null}
-      <div className="grow">
-        <div className="hdr-title">{title}</div>
-        {subtitle ? <div className="hdr-sub">{subtitle}</div> : null}
+    <div className="hdr ag-hero">
+      <div className="ag-hero-top">
+        <div className="row" style={{ gap: 6 }}>
+          {onBack ? (
+            <button className="ag-ic" onClick={() => (backTo ? (location.hash = backTo) : history.back())} aria-label="رجوع">
+              <Icon name="back" size={18} />
+            </button>
+          ) : null}
+          {link}
+        </div>
+        {actions ? <div className="hdr-actions">{actions}</div> : null}
       </div>
-      {link}
-      {actions ? <div className="hdr-actions">{actions}</div> : null}
+      <h1 className="ag-title">{title}</h1>
+      {subtitle ? <div className="ag-sub">{subtitle}</div> : null}
+      {stats && stats.length ? (
+        <div className="ag-stats">
+          {stats.map((item) => {
+            const body = (
+              <>
+                <b className={item.small ? 'ag-money' : undefined}>{item.value}</b>
+                <span>{item.label}</span>
+              </>
+            );
+            return item.onClick
+              ? <button className="ag-stat" key={item.label} onClick={item.onClick}>{body}</button>
+              : <div className="ag-stat" key={item.label}>{body}</div>;
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

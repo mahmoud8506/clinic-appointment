@@ -49,24 +49,24 @@ a { color: inherit; text-decoration: none; }
 }
 
 .screen { padding: 0 18px 24px; }
-.screen.fab-space { padding-bottom: 150px; }
+.screen.fab-space { padding-bottom: 170px; }
 
 /* header */
 .hdr {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px 10px;
+  background: linear-gradient(160deg, var(--rose) 0%, var(--rose-dark) 100%);
+  color: #fff;
+  border-radius: 0 0 28px 28px;
+  padding: 14px 18px 20px;
   position: relative;
 }
-.hdr-title { font-size: 20px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hdr-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+.hdr-title { font-size: 22px; font-weight: 800; letter-spacing: -0.2px; }
+.hdr-sub { font-size: 12.5px; color: rgba(255,255,255,.85); font-weight: 600; }
 .hdr-back {
   width: 34px; height: 34px; display: grid; place-items: center;
   color: var(--ink); flex: 0 0 auto;
 }
 .hdr-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
-.hdr-link { color: var(--plum); font-weight: 700; font-size: 14px; }
+.hdr-link { color: #fff; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.16); padding: 6px 12px; border-radius: 12px; }
 
 .icon-btn {
   width: 36px; height: 36px; border-radius: 50%;
@@ -407,3 +407,10 @@ a { color: inherit; text-decoration: none; }
 .ag-arrive { flex: 0 0 auto; background: var(--green-bg); color: var(--green); font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 12px; }
 
 .ag-stat b.ag-money { font-size: 14.5px; white-space: nowrap; }
+
+/* the floating buttons sit over a soft fade of the page colour, so a card is never hidden under them */
+.app::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 128px;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, var(--page-bg, #f6e9ef) 52%);
+  pointer-events: none; z-index: 15;
+}

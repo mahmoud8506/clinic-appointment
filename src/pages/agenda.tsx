@@ -54,26 +54,20 @@ export function TodayPage() {
 
   return (
     <div>
-      <div className="ag-hero">
-        <div className="ag-hero-top">
-          <div className="row" style={{ gap: 6 }}>
-            <button className="ag-ic" onClick={() => navigate('/dashboard')} aria-label="رجوع"><Icon name="back" size={18} /></button>
-            <button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            <button className="ag-ic" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button>
-            <HeaderActions />
-          </div>
-        </div>
-        <h1 className="ag-title">{date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}</h1>
-        <div className="ag-sub">{longDate(date)}{clinic?.name ? ` · ${clinic.name}` : ''}</div>
-        <div className="ag-stats">
-          <div className="ag-stat"><b>{ar(scoped.length)}</b><span>كل المواعيد</span></div>
-          <div className="ag-stat"><b>{ar(arrivedCount)}</b><span>وصلوا</span></div>
-          <div className="ag-stat"><b>{ar(waitingCount)}</b><span>في الانتظار</span></div>
-          {canSeeMoney ? <div className="ag-stat"><b className="ag-money">{money(stats.revenue)}</b><span>إيراد اليوم</span></div> : null}
-        </div>
-      </div>
+      <Header
+        title={date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}
+        subtitle={`${longDate(date)}${clinic?.name ? ` · ${clinic.name}` : ''}`}
+        onBack
+        backTo="/dashboard"
+        link={<button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>}
+        actions={<><button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button><HeaderActions /></>}
+        stats={[
+          { value: ar(scoped.length), label: 'كل المواعيد' },
+          { value: ar(arrivedCount), label: 'وصلوا' },
+          { value: ar(waitingCount), label: 'في الانتظار' },
+          ...(canSeeMoney ? [{ value: money(stats.revenue), label: 'إيراد اليوم', small: true }] : []),
+        ]}
+      />
 
       <div className="screen fab-space">
         <div className="ag-month">

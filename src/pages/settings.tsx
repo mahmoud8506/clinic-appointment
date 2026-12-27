@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { auditRepo, clinicRepo, hoursRepo } from '../data/repo';
+import { auditRepo, clearClinicData, clinicRepo, hoursRepo } from '../data/repo';
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
@@ -18,6 +18,8 @@ import { navigate } from '../router';
 
 export function SettingsPage() {
   const { clinic } = useApp();
+  const toast = useToast();
+  const [wipeOpen, setWipeOpen] = useState(false);
   return (
     <div>
       <Header title="إعدادات العيادة" onBack backTo="/dashboard" actions={<HeaderActions />} />
@@ -54,9 +56,31 @@ export function SettingsPage() {
           <RowLink icon="users" title="ملف المرضى" subtitle="كل الملفات — بحث بالموبايل أو رقم الملف" onClick={() => navigate('/patients')} />
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
+          <RowLink icon="trash" title="مسح البيانات التجريبية" subtitle="يمسح المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setWipeOpen(true)} />
           <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة" onClick={() => navigate('/team')} />
           <RowLink icon="lock" title="الصلاحيات" subtitle="عرض وإخفاء وإضافة وتعديل لكل صفحة" onClick={() => navigate('/permissions')} />
         </Card>
+
+        <Sheet open={wipeOpen} onClose={() => setWipeOpen(false)} title="مسح البيانات التجريبية">
+          <div className="stack">
+            <div className="notice">
+              <Icon name="alert" size={16} />
+              هيتشال كل المرضى والحجوزات والزيارات والمدفوعات والإشعارات وسجل التغييرات. بيانات العيادة وساعات العمل وأنواع الزيارة والخدمات وحسابات الفريق بتفضل زي ما هي.
+            </div>
+            <Button
+              variant="primary"
+              block
+              onClick={async () => {
+                await clearClinicData();
+                setWipeOpen(false);
+                toast('اتمسحت البيانات التجريبية');
+              }}
+            >
+              امسح البيانات
+            </Button>
+            <Button variant="ghost" block onClick={() => setWipeOpen(false)}>إلغاء</Button>
+          </div>
+        </Sheet>
       </div>
     </div>
   );

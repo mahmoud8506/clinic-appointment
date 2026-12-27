@@ -538,10 +538,15 @@ async function insertBooking(input: {
     const vt = await visitTypesRepo.get(input.visit_type_id);
     const ref = await nextRef(input.date, input.time);
     const doctor = (await doctorsRepo.list())[0];
+    // A booking the clinic itself makes is «محجوز» at once. Only a booking that
+    // comes from the patient's side waits as «قيد التنفيذ» for staff confirmation.
+    const source = input.source ?? 'staff';
+    const fromPatient = source === 'patient' || source === 'guest';
+    const status = input.status ?? (fromPatient ? 'pending' : 'booked');
     await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [ref, input.patient_id, input.visit_type_id, doctor?.id ?? null, input.date, input.time,
-        input.status ?? 'pending', input.notes ?? '', vt?.price ?? null, input.source ?? 'staff', stamp()]);
+        status, input.notes ?? '', vt?.price ?? null, source, stamp()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     const bookingId = Number(rows[0].id);
     await itemsRepo.syncServices(bookingId, input.visit_type_id);
@@ -556,6 +561,13 @@ export const visitsRepo = {
       JOIN visit_types t ON t.id = v.visit_type_id
       WHERE v.patient_id = ? ORDER BY v.date DESC`, [patientId]);
   },
+  /** What the clinic actually collected for a visit: its price, else its payments. */
+  async totalBetween(from: string, to: string): Promise<number> {
+    const rows = await q<{ total: number | null }>(`
+      SELECT COALESCE(SUM(COALESCE(v.price, (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.visit_id = v.id), 0)), 0) AS total
+      FROM visits v WHERE v.date >= ? AND v.date <= ?`, [from, to]);
+    return Number(rows[0]?.total ?? 0);
+  },
   async inRange(from: string, to: string): Promise<VisitRow[]> {
     return q<VisitRow>(`
       SELECT v.*, t.name AS visit_name FROM visits v
@@ -567,7 +579,7 @@ export const visitsRepo = {
 export const revenueRepo = {
   async summary(from: string, to: string) {
     const rows = await visitsRepo.inRange(from, to);
-    const total = rows.reduce((sum, v) => sum + Number(v.price ?? 0), 0);
+    const total = await visitsRepo.totalBetween(from, to);
     const byType = new Map<string, { name: string; total: number; count: number }>();
     for (const v of rows) {
       const entry = byType.get(v.visit_name) ?? { name: v.visit_name, total: 0, count: 0 };
@@ -758,7 +770,7 @@ export const statsRepo = {
     const arrived = rows.filter((b) => ['arrived', 'in_room', 'done'].includes(b.status));
     const waiting = rows.filter((b) => ['arrived', 'in_room'].includes(b.status));
     const visits = await visitsRepo.inRange(date, date);
-    const revenue = visits.reduce((sum, v) => sum + Number(v.price ?? 0), 0);
+    const revenue = await visitsRepo.totalBetween(date, date);
     const byStatus: Record<string, number> = {};
     for (const row of rows) byStatus[row.status] = (byStatus[row.status] ?? 0) + 1;
     return { all: rows.length, arrived: arrived.length, waiting: waiting.length, revenue, visits: visits.length, bookings: rows, byStatus };
@@ -777,3 +789,18 @@ export const whatsapp = {
 };
 
 export const bookingClock = { nowClock };
+
+
+/**
+ * Wipes everything the clinic recorded while testing: patients, bookings,
+ * visits, payments, notifications and the audit trail. The clinic's own setup
+ * (name, logo, hours, visit types, services, staff accounts) stays.
+ */
+export async function clearClinicData(): Promise<void> {
+  for (const table of ['payments', 'visit_items', 'booking_items', 'visits', 'bookings', 'notifications', 'audit_log']) {
+    await run(`DELETE FROM ${table}`);
+  }
+  await run("DELETE FROM users WHERE role = 'patient'");
+  await run('DELETE FROM patients');
+  await run("DELETE FROM sqlite_sequence WHERE name IN ('payments','visit_items','booking_items','visits','bookings','patients')");
+}

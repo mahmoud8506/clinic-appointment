@@ -33,38 +33,21 @@ export function DashboardPage() {
 
   return (
     <div>
-      <Header title="إدارة العيادة" actions={<HeaderActions />} />
+      <Header
+        title="إدارة العيادة"
+        subtitle={longDate(today)}
+        actions={<HeaderActions />}
+        stats={[
+          { value: ar(stats.all), label: 'مواعيد اليوم', onClick: () => navigate('/today') },
+          { value: ar(stats.arrived), label: 'وصلوا العيادة', onClick: () => navigate('/today?only=arrived') },
+          { value: ar(stats.waiting), label: 'في الانتظار', onClick: () => navigate('/today?only=waiting') },
+          ...(canSeeMoney ? [{ value: money(stats.revenue), label: 'إيراد اليوم', small: true, onClick: () => navigate('/revenue') }] : []),
+        ]}
+      />
       <div className="screen fab-space">
         <div style={{ padding: '4px 2px 16px' }}>
-          <div style={{ fontSize: 26, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
-          <div className="muted">{longDate(today)}</div>
-        </div>
-
-        {/* الأرقام من نفس مصدر صفحة المواعيد، وكل كارت بيفتح القائمة بتاعته */}
-        <div className="grid2">
-          <button className="stat" onClick={() => navigate('/today')}>
-            <div className="stat-value">{ar(stats.all)}</div>
-            <div className="stat-label">مواعيد اليوم</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
-            <div className="stat-value">{ar(stats.arrived)}</div>
-            <div className="stat-label">وصلوا العيادة</div>
-          </button>
-          {canSeeMoney ? (
-            <button className="stat" onClick={() => navigate('/revenue')}>
-              <div className="stat-value">{money(stats.revenue)}</div>
-              <div className="stat-label">إيراد اليوم</div>
-            </button>
-          ) : (
-            <button className="stat" onClick={() => navigate('/today?only=arrived')}>
-              <div className="stat-value">{ar(stats.visits)}</div>
-              <div className="stat-label">زيارات اليوم</div>
-            </button>
-          )}
-          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
-            <div className="stat-value">{ar(stats.waiting)}</div>
-            <div className="stat-label">قيد الانتظار</div>
-          </button>
+          <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
+          <div className="muted">أرقام اليوم في الأعلى — اضغط أي رقم يفتح قائمته</div>
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>
