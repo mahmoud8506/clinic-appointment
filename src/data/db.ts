@@ -1,6 +1,8 @@
 import { MIGRATIONS, SCHEMA_VERSION } from './schema';
 import type { SqlDriver } from './driver';
 import { SqlJsDriver } from './driver-sqljs';
+import { TursoDriver } from './driver-turso';
+import { readSharedDb, sharedDbReady } from './shared-db';
 import { seedDefaults } from './seed';
 
 let driver: SqlDriver | null = null;
@@ -9,33 +11,46 @@ let sqlDriver: SqlJsDriver | null = null;
 /** Opens the local database, applies pending migrations and seeds a first run. */
 export async function openDatabase(): Promise<SqlDriver> {
   if (driver) return driver;
+
+  // المشاركة مقفولة افتراضياً: بتشتغل بس لو الدكتور فعّلها وحط رابط وتوكن.
+  if (sharedDbReady()) {
+    const config = readSharedDb();
+    const remote = new TursoDriver(config.url, config.token);
+    await prepare(remote);
+    driver = remote;
+    return driver;
+  }
+
   const created = await SqlJsDriver.open();
   driver = created;
   sqlDriver = created;
+  await prepare(created);
+  return driver;
+}
 
-  const versionRows = await driver.query<{ user_version: number }>('PRAGMA user_version');
+/** نفس الخطوات على أي قاعدة: محلية أو مشتركة. */
+async function prepare(target: SqlDriver): Promise<void> {
+  const versionRows = await target.query<{ user_version: number }>('PRAGMA user_version');
   const current = Number(versionRows[0]?.user_version ?? 0);
 
   for (let v = current + 1; v <= SCHEMA_VERSION; v += 1) {
     const statements = MIGRATIONS[v] ?? [];
-    await driver.transaction(async () => {
-      for (const statement of statements) await driver!.run(statement);
+    await target.transaction(async () => {
+      for (const statement of statements) await target.run(statement);
     });
-    await driver.run(`PRAGMA user_version = ${v}`);
+    await target.run(`PRAGMA user_version = ${v}`);
   }
 
-  const seeded = await driver.query<{ n: number }>('SELECT COUNT(*) AS n FROM clinic');
-  if (!Number(seeded[0]?.n)) await seedDefaults(driver);
+  const seeded = await target.query<{ n: number }>('SELECT COUNT(*) AS n FROM clinic');
+  if (!Number(seeded[0]?.n)) await seedDefaults(target);
 
-  await dropStarterTypes(driver);
-  await rewriteLegacyRefs(driver);
-  await normalizeLegacyStatuses(driver);
-  await repairReversedPeriods(driver);
-  await ensureWorkHours(driver);
-  await defaultSlotCapacity(driver);
-  await backfillQueueOrder(driver);
-
-  return driver;
+  await dropStarterTypes(target);
+  await rewriteLegacyRefs(target);
+  await normalizeLegacyStatuses(target);
+  await repairReversedPeriods(target);
+  await ensureWorkHours(target);
+  await defaultSlotCapacity(target);
+  await backfillQueueOrder(target);
 }
 
 export function getDriver(): SqlDriver {

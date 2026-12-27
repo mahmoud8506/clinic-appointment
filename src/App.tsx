@@ -18,7 +18,7 @@ import { TodayPage, QueuePage } from './pages/agenda';
 import { PatientsPage, PatientFilePage } from './pages/patients';
 import { BookingPage, PassPage } from './pages/booking';
 import { DoctorsPage, TeamPage } from './pages/team';
-import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage } from './pages/settings';
+import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage } from './pages/settings';
 import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
@@ -133,6 +133,7 @@ function renderRoute(route: string): ReactNode {
     case 'settings-booking': return <BookingSettingsPage />;
     case 'settings-backup': return <BackupPage />;
     case 'settings-log': return <LogPage />;
+    case 'settings-shared': return <SharedDbPage />;
     case 'revenue': return <RevenuePage />;
     case 'portal': return <PortalPage />;
     case 'permissions': return <PermissionsPage />;

@@ -117,6 +117,8 @@ export function pageOfRoute(head: string): PageId {
       return 'scan';
     case 'upcoming':
       return 'upcoming';
+    case 'print-day':
+      return 'today';
     case 'my-schedule':
       return 'myschedule';
     case 'settings':
