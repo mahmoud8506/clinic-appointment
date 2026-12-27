@@ -40,8 +40,9 @@ export function TodayPage() {
   }
 
   // One set drives the counters, the chips and the list: what he counts is what he sees.
-  const scoped = bookings;
-  const shown = filter === 'all' ? scoped : scoped.filter((booking) => booking.status === filter);
+  // الزيارة اللي خلصت مابتتحسبش في الأرقام ولا في الفلاتر — بتفضل في القائمة بس
+  const scoped = bookings.filter((booking) => booking.status !== 'done');
+  const shown = filter === 'all' ? bookings : bookings.filter((booking) => booking.status === filter);
   const arrivedCount = scoped.filter((booking) => ['arrived', 'in_room', 'done'].includes(booking.status)).length;
   const waitingCount = scoped.filter((booking) => ['arrived', 'in_room'].includes(booking.status)).length;
   const statusCounts: Partial<Record<BookingStatus, number>> = {};
