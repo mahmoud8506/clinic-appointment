@@ -147,9 +147,6 @@ export function TodayPage() {
                   <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
                     <Icon name="back" size={16} />
                   </button>
-                  <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكارت" title="مسح الكارت">
-                    <Icon name="qr" size={14} />
-                  </button>
                 </div>
                 </div>
               </div>
