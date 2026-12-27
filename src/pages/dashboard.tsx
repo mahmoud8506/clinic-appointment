@@ -31,13 +31,19 @@ export function DashboardPage() {
   }, [today]);
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
-  // الشريط: أربع خلايا بس، ومجموعهم = اليوم كله. و«اليوم N» عنوان فوقهم مش خانة.
-  const dayTotal = stats.all - (stats.byStatus.cancelled ?? 0);
+  // نفس الخمس خانات اللي في «مواعيد اليوم»: نفس الترتيب والشكل، ومجموعهم = اليوم كله
+  const pendingCell = stats.byStatus.pending ?? 0;
+  const bookedCell = stats.byStatus.booked ?? 0;
+  const arrivedCell = stats.byStatus.arrived ?? 0;
+  const inRoomCell = stats.byStatus.in_room ?? 0;
+  const doneCell = stats.byStatus.done ?? 0;
+  const dayTotal = pendingCell + bookedCell + arrivedCell + inRoomCell + doneCell;
   const cells = [
-    { key: 'soon', value: (stats.byStatus.booked ?? 0) + (stats.byStatus.pending ?? 0), label: 'لسه جاي', to: '/today?only=soon' },
-    { key: 'arrived', value: stats.byStatus.arrived ?? 0, label: 'وصلت العيادة', to: '/today?only=arrived' },
-    { key: 'in_room', value: stats.byStatus.in_room ?? 0, label: 'في الكشف', to: '/today?only=in_room' },
-    { key: 'done', value: stats.byStatus.done ?? 0, label: 'خلصت', to: '/today?only=done' },
+    { key: 'soon', value: pendingCell, label: 'لسه جاي', to: '/today?only=pending' },
+    { key: 'booked', value: bookedCell, label: 'محجوز', to: '/today?only=booked' },
+    { key: 'arrived', value: arrivedCell, label: 'وصلت العيادة', to: '/today?only=arrived' },
+    { key: 'in_room', value: inRoomCell, label: 'في الكشف', to: '/today?only=in_room' },
+    { key: 'done', value: doneCell, label: 'خلصت', to: '/today?only=done' },
   ];
   const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
   const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
@@ -51,11 +57,11 @@ export function DashboardPage() {
       />
       <div className="screen">
         <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
-        <div className="ag-stats4">
+        <div className="ag-stats-row five">
           {cells.map((cell) => (
-            <button key={cell.key} className="stat" onClick={() => navigate(cell.to)}>
-              <div className="stat-value">{ar(cell.value)}</div>
-              <div className="stat-label">{cell.label}</div>
+            <button key={cell.key} className="ag-stat" onClick={() => navigate(cell.to)}>
+              <b>{ar(cell.value)}</b>
+              <span>{cell.label}</span>
             </button>
           ))}
         </div>
