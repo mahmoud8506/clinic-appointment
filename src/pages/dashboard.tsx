@@ -35,7 +35,7 @@ export function DashboardPage() {
     <div>
       <Header
         title="إدارة العيادة"
-        subtitle={longDate(today)}
+        subtitle={`${longDate(today)}${clinic.name ? ` · ${clinic.name}` : ''}`}
         actions={<HeaderActions />}
         stats={[
           { value: ar(stats.all), label: 'مواعيد اليوم', onClick: () => navigate('/today') },
@@ -47,7 +47,6 @@ export function DashboardPage() {
       <div className="screen fab-space">
         <div style={{ padding: '4px 2px 16px' }}>
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
-          <div className="muted">أرقام اليوم في الأعلى — اضغط أي رقم يفتح قائمته</div>
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>
@@ -68,30 +67,32 @@ export function DashboardPage() {
           ))}
         </div>
 
-        <button className="fab fab-scan solo" onClick={() => navigate('/scan')}>
-          <Icon name="qr" size={18} /> مسح الكود
-        </button>
-
         <SectionTitle action={<button className="btn-plain" onClick={() => navigate('/today')}>عرض الكل</button>}>آخر الحجوزات</SectionTitle>
-        <div className="stack">
+        <div className="ag-list">
           {recent.map((booking) => (
-            <Card key={booking.id} className="tight" onClick={() => navigate(`/patient/${booking.patient_id}`)}>
-              <div className="row-between">
-                <div className="grow">
-                  <div className="row" style={{ gap: 8 }}>
-                    <span className="bold">{booking.patient_name}</span>
-                    <RefBadge value={booking.ref} />
-                  </div>
-                  <div className="muted small">{booking.visit_name} · {clock12(booking.time)} · {shortDate(booking.date)}</div>
+            <div key={booking.id} className={`ag-card st-${booking.status}`}>
+              <div className="ag-side"><b>{clock12(booking.time)}</b></div>
+              <button className="ag-body" onClick={() => navigate(`/patient/${booking.patient_id}`)}>
+                <div className="ag-name">{booking.patient_name}</div>
+                <div className="ag-type">{booking.visit_name} · {shortDate(booking.date)}</div>
+                <div className="ag-tags">
+                  <StatusChip status={booking.status} />
+                  <RefBadge value={booking.ref} />
                 </div>
-                <StatusChip status={booking.status} />
-              </div>
-            </Card>
+              </button>
+            </div>
           ))}
           {recent.length === 0 ? <Card className="center muted">لا توجد حجوزات بعد</Card> : null}
         </div>
         <div style={{ height: 12 }} />
       </div>
+
+      <button className="fab fab-scan fab-square" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
+        <Icon name="qr" size={18} />
+      </button>
+      <button className="fab" onClick={() => navigate('/booking')}>
+        <Icon name="plus" size={18} /> حجز موعد
+      </button>
     </div>
   );
 }

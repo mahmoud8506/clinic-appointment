@@ -800,7 +800,5 @@ export async function clearClinicData(): Promise<void> {
   for (const table of ['payments', 'visit_items', 'booking_items', 'visits', 'bookings', 'notifications', 'audit_log']) {
     await run(`DELETE FROM ${table}`);
   }
-  await run("DELETE FROM users WHERE role = 'patient'");
-  await run('DELETE FROM patients');
-  await run("DELETE FROM sqlite_sequence WHERE name IN ('payments','visit_items','booking_items','visits','bookings','patients')");
+  await run("DELETE FROM sqlite_sequence WHERE name IN ('payments','visit_items','booking_items','visits','bookings')");
 }

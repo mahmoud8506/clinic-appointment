@@ -56,7 +56,7 @@ export function SettingsPage() {
           <RowLink icon="users" title="ملف المرضى" subtitle="كل الملفات — بحث بالموبايل أو رقم الملف" onClick={() => navigate('/patients')} />
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
-          <RowLink icon="trash" title="مسح البيانات التجريبية" subtitle="يمسح المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setWipeOpen(true)} />
+          <RowLink icon="trash" title="مسح الحجوزات والزيارات" subtitle="يمسح الحجوزات وحالاتها والزيارات والإيراد — ملفات المرضى تفضل" onClick={() => setWipeOpen(true)} />
           <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة" onClick={() => navigate('/team')} />
           <RowLink icon="lock" title="الصلاحيات" subtitle="عرض وإخفاء وإضافة وتعديل لكل صفحة" onClick={() => navigate('/permissions')} />
         </Card>
@@ -65,7 +65,7 @@ export function SettingsPage() {
           <div className="stack">
             <div className="notice">
               <Icon name="alert" size={16} />
-              هيتشال كل المرضى والحجوزات والزيارات والمدفوعات والإشعارات وسجل التغييرات. بيانات العيادة وساعات العمل وأنواع الزيارة والخدمات وحسابات الفريق بتفضل زي ما هي.
+              هيتشال كل الحجوزات وحالاتها والزيارات والمدفوعات والإشعارات وسجل التغييرات. ملفات المرضى وبيانات العيادة وساعات العمل وأنواع الزيارة والخدمات وحسابات الفريق بتفضل زي ما هي.
             </div>
             <Button
               variant="primary"
