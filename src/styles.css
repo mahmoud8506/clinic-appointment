@@ -603,3 +603,15 @@ a { color: inherit; text-decoration: none; }
 .ag-day-dot { display: block; width: 5px; height: 5px; border-radius: 50%; margin: 3px auto 0; background: transparent; }
 .ag-day-dot.on { background: var(--rose); }
 .ag-day.active .ag-day-dot.on { background: #fff; }
+
+/*
+ * مقياس واحد لكل البرنامج: النص والأيقونات بينزلوا درجة واحدة مع بعض،
+ * فالترتيب بين العنوان والنص بيفضل زي ما هو، والصفحة بتفتح على شاشة الموبايل.
+ * الرقم في مكان واحد — لو احتاج يزيد أو يقل، بيتغير من هنا بس.
+ */
+:root { --ui-scale: 0.92; }
+.app { zoom: var(--ui-scale); }
+@supports not (zoom: 1) {
+  /* متصفحات من غير zoom: نفس الفكرة بتحويل الحجم */
+  .app { transform: scale(var(--ui-scale)); transform-origin: top center; width: calc(100% / var(--ui-scale)); margin-inline: auto; }
+}
