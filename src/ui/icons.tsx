@@ -40,6 +40,8 @@ const paths: Record<string, JSX.Element> = {
   scan: (<><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3" /><path d="M8 12h8" /></>),
   clipboard: (<><rect x="5" y="4" width="14" height="17" rx="2.5" /><path d="M9 4V3h6v1" /><path d="M8.5 10h7M8.5 14h5" /></>),
   alert: (<><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16v.01" /></>),
+  /** طابعة: نفس عائلة الأيقونات، للطباعة. */
+  printer: (<><path d="M7 9V3h10v6" /><rect x="4" y="9" width="16" height="8" rx="2.5" /><path d="M7 17h10v4H7z" /></>),
   arrowLeft: (<><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></>),
   /** مقبض السحب: نقطتين في تلات صفوف. */
   grip: (<><circle cx="9" cy="6" r="1.5" /><circle cx="15" cy="6" r="1.5" /><circle cx="9" cy="12" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="9" cy="18" r="1.5" /><circle cx="15" cy="18" r="1.5" /></>),

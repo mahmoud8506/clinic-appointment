@@ -219,8 +219,23 @@ export function TodayPage() {
           onMonthOpen={() => setMonthOpen(true)}
         />
 
-        {/* اليوم عنوان فوق الشريط، والشريط أربع خلايا بتجمع اليوم كله */}
-        <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
+        {/* سطر اليوم: العدد على طرف، و«قائمة الانتظار» و«إضافة موعد» على الطرف التاني */}
+        <div className="day-row">
+          <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
+          <div className="day-acts">
+            <button className="qic qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
+              <Icon name="clipboard" size={17} />
+              <span>قائمة الانتظار</span>
+            </button>
+            <button className="qic qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
+              <Icon name="plus" size={17} />
+              <span>إضافة موعد</span>
+            </button>
+            <button className="qic qic-print" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
+              <Icon name="printer" size={17} />
+            </button>
+          </div>
+        </div>
         <div className="ag-stats-row">
           {strip.map((cell) => (
             <button
@@ -234,27 +249,13 @@ export function TodayPage() {
         </div>
 
 
-        {/* أربع أزرار في شبكة ٢×٢ بعرض واحد، بنفس المسافة بين كل بلوك في الصفحة */}
-        <div className="ag-actions">
-          <button className="qic qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
-            <Icon name="clipboard" size={17} />
-            <span>قائمة الانتظار</span>
+        {/* «تذكير بكرة» في سطر لوحده تحت العدادات، عريض وواضح */}
+        {tomorrowRows.length ? (
+          <button className="remind-row" onClick={() => setRemindOpen(true)}>
+            <Icon name="whatsapp" size={17} />
+            <span>تذكير مواعيد بكرة ({ar(tomorrowRows.length)})</span>
           </button>
-          <button className="qic qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
-            <Icon name="plus" size={17} />
-            <span>إضافة موعد</span>
-          </button>
-          {tomorrowRows.length ? (
-            <button className="qic qic-label" aria-label="تذكير مواعيد بكرة" onClick={() => setRemindOpen(true)}>
-              <Icon name="whatsapp" size={17} />
-              <span>تذكير بكرة ({ar(tomorrowRows.length)})</span>
-            </button>
-          ) : null}
-          <button className="qic qic-label" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
-            <Icon name="file" size={17} />
-            <span>طباعة الجدول</span>
-          </button>
-        </div>
+        ) : null}
 
         <div className="ag-list">
           {shown.map((booking) => {

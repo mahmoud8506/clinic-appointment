@@ -558,3 +558,30 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 370px) {
   .ag-actions .qic-label { font-size: 11.5px; height: 42px; padding: 0 6px; }
 }
+
+/* سطر «اليوم N» وفيه زرارين على الطرف التاني — العدد مش بيتزنق ولا بيتقصّر */
+.day-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.day-row .day-total { margin: 0; flex: 0 0 auto; }
+.day-acts { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.day-acts .qic-label { height: 38px; padding: 0 10px; font-size: 12px; }
+.day-acts .qic-label span { white-space: nowrap; }
+@media (max-width: 370px) {
+  .day-row { gap: 6px; }
+  .day-acts { gap: 6px; }
+  .day-acts .qic-label { height: 36px; padding: 0 7px; font-size: 11px; }
+  .day-acts .qic-label span { font-size: 11px; }
+}
+
+/* طباعة: أيقونة بس في سطر اليوم */
+.day-acts .qic-print { width: 38px; height: 38px; border-radius: 13px; flex: 0 0 auto; display: grid; place-items: center; }
+/* تذكير بكرة: سطر عريض تحت العدادات */
+.remind-row {
+  width: 100%; margin-top: 14px; height: 44px; border-radius: 16px;
+  background: #e8f7ee; color: #1f7a45; border: 1px solid #c8e9d5;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer;
+}
+@media (max-width: 370px) {
+  .day-acts .qic-print { width: 34px; height: 34px; }
+  .remind-row { height: 42px; font-size: 11.5px; }
+}
