@@ -847,6 +847,60 @@ export const notificationsRepo = {
   },
 };
 
+/**
+ * تنبيهات المريضة: العيادة لما تأكد الحجز بيوصلها تنبيه، وقبل الموعد بساعتين
+ * بيوصلها تذكير. التنبيه بيتكتب مرة واحدة لكل حجز — مهما فتحت التطبيق.
+ */
+export const patientNotifsRepo = {
+  async list(patientId: number, limit = 40) {
+    return q<{ id: number; at: string; kind: string; title: string; body: string; is_read: number }>(
+      'SELECT * FROM patient_notifications WHERE patient_id = ? ORDER BY id DESC LIMIT ?', [patientId, limit]);
+  },
+  async unreadCount(patientId: number): Promise<number> {
+    const rows = await q<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM patient_notifications WHERE patient_id = ? AND is_read = 0', [patientId]);
+    return Number(rows[0]?.n ?? 0);
+  },
+  async markAllRead(patientId: number): Promise<void> {
+    await run('UPDATE patient_notifications SET is_read = 1 WHERE patient_id = ? AND is_read = 0', [patientId]);
+  },
+  /** بيبني التنبيهات الناقصة من حجوزات المريضة، ويرجّع الجديد بس. */
+  async sync(patientId: number): Promise<Array<{ id: number; kind: string; title: string; body: string }>> {
+    const rows = await bookingsRepo.forPatient(patientId);
+    const fresh: Array<{ id: number; kind: string; title: string; body: string }> = [];
+    for (const b of rows) {
+      if (b.status === 'cancelled') continue;
+      const when = new Date(`${b.date}T${b.time}:00`);
+      const reminderAt = when.getTime() - 120 * 60 * 1000;
+      const now = Date.now();
+      const line = `${b.visit_name} · ${b.date} · ${b.time}`;
+      if (b.status !== 'pending') {
+        fresh.push(...await once(patientId, b.id, 'confirm',
+          'العيادة أكدت حجزك',
+          `${b.ref} · ${line}`));
+      }
+      if (now >= reminderAt && now < when.getTime()) {
+        fresh.push(...await once(patientId, b.id, 'reminder',
+          'فاضل ساعتين على موعدك',
+          `${b.ref} · ${line}`));
+      }
+    }
+    return fresh;
+  },
+};
+
+/** بيكتب التنبيه لو مش مكتوب قبل كده، ويرجّعه عشان يتقرأ مرة واحدة. */
+async function once(patientId: number, bookingId: number, kind: string, title: string, body: string) {
+  const seen = await q<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM patient_notifications WHERE patient_id = ? AND booking_id = ? AND kind = ?',
+    [patientId, bookingId, kind]);
+  if (Number(seen[0]?.n ?? 0)) return [];
+  await run('INSERT INTO patient_notifications (patient_id, booking_id, kind, at, title, body) VALUES (?, ?, ?, ?, ?, ?)',
+    [patientId, bookingId, kind, stamp(), title, body]);
+  const idRows = await q<{ id: number }>('SELECT id FROM patient_notifications ORDER BY id DESC LIMIT 1');
+  return [{ id: Number(idRows[0]?.id ?? 0), kind, title, body }];
+}
+
 export const slotsRepo = {
   /** Slots for a day, from the working hours, with capacity and who booked them. */
   async forDate(date: string, visitTypeId: number) {

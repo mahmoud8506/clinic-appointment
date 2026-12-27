@@ -14,8 +14,6 @@ export function PortalPage() {
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [reminder, setReminder] = useState('');
-  const [moveOpen, setMoveOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const toast = useToast();
 
@@ -51,9 +49,6 @@ export function PortalPage() {
     if (left <= 0 || left > 120) { setReminder(''); return; }
     const line = `موعدك ${clock12(next.time)} — فاضل ${ar(left)} دقيقة`;
     setReminder(line);
-    if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification('تذكير بموعدك', { body: line });
-    }
   }, [next?.id, next?.time, next?.date, today]);
 
   async function arrived() {
@@ -84,17 +79,20 @@ export function PortalPage() {
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{next.visit_name}</div>
             <div style={{ opacity: 0.92, marginBottom: 14 }}>{longDate(next.date)} · {clock12(next.time)}</div>
             {queuePos ? <div style={{ marginBottom: 10, fontWeight: 800 }}>دورك {ar(queuePos)}</div> : null}
-            <Button variant="ghost" block onClick={() => navigate(`/pass/${next.id}`)}>كارت الحجز</Button>
             {next.date === today && !next.queue_no ? (
               <div style={{ marginTop: 8 }}>
                 <Button block onClick={arrived}>وصلت العيادة</Button>
               </div>
             ) : null}
-            <div className="row" style={{ gap: 8, marginTop: 8 }}>
-              <Button variant="ghost" block className="btn-sm" onClick={() => setMoveOpen(true)}>تعديل الموعد</Button>
-              <button className="icon-btn danger" onClick={() => setDeleteOpen(true)} aria-label="حذف الموعد">
-                <Icon name="trash" size={17} />
-              </button>
+            {/* الكارت والتصرفات جوه الزيارة نفسها — الضغط على الموعد بيفتحها */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/pass/${next.id}`)}
+              onKeyDown={(event) => { if (event.key === 'Enter') navigate(`/pass/${next.id}`); }}
+              style={{ marginTop: 10, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.16)', fontWeight: 700, textAlign: 'center' }}
+            >
+              افتحي الزيارة — الكارت والتنزيل والتغيير والحذف
             </div>
           </div>
         ) : (
@@ -149,25 +147,6 @@ export function PortalPage() {
           ) : null}
         </div>
       </div>
-
-      <Sheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="حذف الموعد">
-        <div className="stack">
-          <div className="muted small">{next ? `${next.visit_name} · ${longDate(next.date)} · ${clock12(next.time)} · ${next.ref}` : ''}</div>
-          <div className="notice"><Icon name="alert" size={16} />الحذف بيلغي الحجز ويفضّي الوقت لحد تاني.</div>
-          <Button block onClick={async () => {
-            if (!next) return;
-            await bookingsRepo.cancel(next.id);
-            setDeleteOpen(false);
-            toast('تم حذف الموعد');
-            await load();
-          }}>احذفي الموعد</Button>
-          <Button variant="ghost" block onClick={() => setDeleteOpen(false)}>رجوع</Button>
-        </div>
-      </Sheet>
-
-      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تعديل الموعد">
-        {next ? <MoveBooking booking={next} onDone={async () => { setMoveOpen(false); await load(); }} /> : null}
-      </Sheet>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="تغيير كلمة السر">
         <ChangePassword onSaved={() => { setPasswordOpen(false); toast('تم تغيير كلمة السر'); }} />

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { applyTheme } from './lib/themes';
 import { openDatabase } from './data/db';
-import { bookingsRepo, clinicRepo, notificationsRepo, permissionsRepo } from './data/repo';
+import { bookingsRepo, clinicRepo, notificationsRepo, patientNotifsRepo, permissionsRepo } from './data/repo';
+import { notifyNow, syncReminders } from './lib/device-notify';
 import { databaseFile } from './data/db';
 import { backupsRepo } from './data/backups';
 import { clearSession, currentSession, type Session } from './auth';
@@ -69,14 +70,17 @@ export function HeaderActions() {
 
 function BellButton({ onClick }: { onClick: () => void }) {
   const [count, setCount] = useState(0);
+  const session = currentSession();
+  const patientId = session?.role === 'patient' ? session.patientId : null;
   useEffect(() => {
     let alive = true;
-    notificationsRepo.unreadCount().then((n) => { if (alive) setCount(n); });
-    const timer = setInterval(() => {
-      notificationsRepo.unreadCount().then((n) => { if (alive) setCount(n); });
-    }, 4000);
+    const read = () => (patientId
+      ? patientNotifsRepo.unreadCount(patientId)
+      : notificationsRepo.unreadCount());
+    read().then((n) => { if (alive) setCount(n); });
+    const timer = setInterval(() => { read().then((n) => { if (alive) setCount(n); }); }, 4000);
     return () => { alive = false; clearInterval(timer); };
-  }, []);
+  }, [patientId]);
   return (
     <button className="icon-btn" onClick={onClick} aria-label="التنبيهات">
       <Icon name="bell" size={18} />
@@ -147,11 +151,20 @@ function renderRoute(route: string): ReactNode {
 
 function BellSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [items, setItems] = useState<Array<{ id: number; at: string; kind: string; title: string; body: string; is_read: number }>>([]);
+  const session = currentSession();
+  const patientId = session?.role === 'patient' ? session.patientId : null;
   useEffect(() => {
     if (!open) return;
-    notificationsRepo.list().then(setItems);
-    notificationsRepo.markAllRead();
-  }, [open]);
+    if (patientId) {
+      patientNotifsRepo.sync(patientId)
+        .then(() => patientNotifsRepo.list(patientId))
+        .then(setItems);
+      patientNotifsRepo.markAllRead(patientId);
+    } else {
+      notificationsRepo.list().then(setItems);
+      notificationsRepo.markAllRead();
+    }
+  }, [open, patientId]);
   return (
     <Sheet open={open} onClose={onClose} title="التنبيهات">
       {items.length === 0 ? <p className="muted center">لا توجد تنبيهات</p> : null}
@@ -220,6 +233,20 @@ export function App() {
     const timer = window.setInterval(run, 5 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [session?.userId, session?.role]);
+
+  // تنبيهات المريضة: تأكيد العيادة + تذكير قبل ساعتين — في الصفحة وعلى الموبايل.
+  useEffect(() => {
+    const patientId = session?.role === 'patient' ? session.patientId : null;
+    if (!patientId) return;
+    const run = async () => {
+      const fresh = await patientNotifsRepo.sync(patientId);
+      for (const item of fresh) await notifyNow(item.id, item.title, item.body);
+      await syncReminders(patientId);
+    };
+    run().catch(() => undefined);
+    const timer = window.setInterval(() => { run().catch(() => undefined); }, 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [session?.patientId, session?.role]);
 
   const effectivePerms: Record<PageId, Perm> | null = session ? (perms ?? DEFAULT_PERMS[permRole]) : null;
 

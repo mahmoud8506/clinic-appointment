@@ -363,7 +363,7 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   return (
     <div>
       <Header
-        title="كارت الحجز"
+        title="زيارتك"
         actions={
           <button className="icon-btn plain" onClick={() => navigate(guest ? '/login' : session?.role === 'patient' ? '/portal' : '/today')} aria-label="إغلاق">
             <Icon name="close" size={20} />
