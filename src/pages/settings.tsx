@@ -57,6 +57,8 @@ export function SettingsPage() {
 
         <SectionTitle>البيانات</SectionTitle>
         <Card className="tight" style={{ padding: '4px 12px' }}>
+          <RowLink icon="file" title="أنواع الزيارات" subtitle="الأنواع والمدة والسعر — إضافة وتعديل وحذف" onClick={() => navigate('/doctors?focus=types')} />
+          <RowLink icon="chart" title="الخدمات" subtitle="الخدمات اللي بتقدمها العيادة، كل واحدة بسعرها" onClick={() => navigate('/doctors?focus=services')} />
           <RowLink icon="users" title="ملف المرضى" subtitle="كل الملفات — بحث بالموبايل أو رقم الملف" onClick={() => navigate('/patients')} />
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />

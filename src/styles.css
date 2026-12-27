@@ -406,7 +406,9 @@ a { color: inherit; text-decoration: none; }
 .ag-name { font-size: 15.5px; font-weight: 800; }
 .ag-type { font-size: 11.5px; color: var(--muted); }
 .ag-tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
-.ag-arrive { flex: 0 0 auto; background: var(--green-bg); color: var(--green); font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 12px; }
+.ag-arrive { flex: 0 0 auto; background: var(--green-bg); color: var(--green); font-weight: 800; font-size: 12px; padding: 8px 12px; border-radius: 12px; white-space: nowrap; }
+.ag-arrive.blue { background: #e8f1fb; color: #1565c0; }
+.ag-arrive.grey { background: var(--grey-bg); color: var(--muted); }
 
 .ag-stat b.ag-money { font-size: 14.5px; white-space: nowrap; }
 

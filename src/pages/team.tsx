@@ -28,6 +28,12 @@ function typeTotal(type: VisitType, services: Service[], linked: number[]): numb
 }
 
 export function DoctorsPage() {
+  useEffect(() => {
+    const focus = new URLSearchParams(location.hash.split('?')[1] ?? '').get('focus');
+    if (!focus) return;
+    const target = document.getElementById(focus);
+    if (target) setTimeout(() => target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300);
+  }, []);
   const { clinic, can } = useApp();
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [types, setTypes] = useState<VisitType[]>([]);
@@ -77,6 +83,7 @@ export function DoctorsPage() {
           </div>
         ) : null}
 
+        <div id="types" />
         <SectionTitle meta="المدة والسعر لكل نوع — اضغط النوع لتعديله">أنواع الزيارة</SectionTitle>
         <div className="stack">
           {types.map((type) => (
@@ -116,6 +123,7 @@ export function DoctorsPage() {
           </div>
         ) : null}
 
+        <div id="services" />
         <SectionTitle meta="الخدمات اللي بتقدمها العيادة، كل واحدة بسعرها">الخدمات</SectionTitle>
         <div className="stack">
           {services.map((service) => (

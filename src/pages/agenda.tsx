@@ -103,6 +103,35 @@ export function TodayPage() {
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
+  /** الخطوة الجاية في الدور: حضور ← دخول الكشف ← خلصت. */
+  function nextStep(booking: BookingRow): { label: string; tone: string } | null {
+    if (booking.status === 'pending' || booking.status === 'booked') return { label: 'حضور', tone: 'green' };
+    if (booking.status === 'arrived') return { label: 'دخول الكشف', tone: 'blue' };
+    if (booking.status === 'in_room') return { label: 'خلصت', tone: 'grey' };
+    return null;
+  }
+
+  async function advance(booking: BookingRow) {
+    try {
+      if (booking.status === 'pending' || booking.status === 'booked') {
+        const number = await bookingsRepo.arrive(booking.id);
+        toast(`تم تسجيل الحضور · دور ${ar(number)}`);
+      } else if (booking.status === 'arrived') {
+        // اللي في الكشف بيخلص أول ما اللي بعده يدخل — نفس قاعدة قائمة الانتظار
+        const inRoom = bookings.find((row) => row.status === 'in_room');
+        if (inRoom) await bookingsRepo.complete(inRoom.id);
+        await bookingsRepo.moveToRoom(booking.id);
+        toast(inRoom ? 'دخلت الكشف، واللي كان قبله خلص' : 'دخلت الكشف');
+      } else if (booking.status === 'in_room') {
+        await bookingsRepo.complete(booking.id);
+        toast('خلصت الزيارة');
+      }
+      await load();
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+
   async function arrive(id: number) {
     const number = await bookingsRepo.arrive(id);
     toast(`تم تسجيل الحضور · دور ${ar(number)}`);
@@ -206,9 +235,11 @@ export function TodayPage() {
                     <RefBadge value={booking.ref} />
                   </div>
                 </button>
-                {arrived ? null : (
-                  <button className="ag-arrive" onClick={() => arrive(booking.id)}>حضور</button>
-                )}
+                {nextStep(booking) ? (
+                  <button className={`ag-arrive ${nextStep(booking)!.tone}`} onClick={() => advance(booking)}>
+                    {nextStep(booking)!.label}
+                  </button>
+                ) : null}
                 {/* السهم وحده بيفتح ملف المريضة — باقي الكارت مابيعملش حاجة */}
                 <div className="ag-tools">
                   <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">

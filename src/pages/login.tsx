@@ -122,9 +122,16 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
         onClose={() => setSignup(false)}
         onCreated={async (newPhone, newPassword) => {
           setSignup(false);
-          setPhone(newPhone);
-          setPatientPassword(newPassword);
-          toast('تم إنشاء الحساب، ادخلي برقمك وكلمة السر');
+          // الحساب بيدخلها على طول — مش تكتب الرقم وكلمة السر تاني
+          try {
+            const session = await signInPatient(newPhone, newPassword);
+            toast('تم إنشاء الحساب');
+            onSignedIn(session);
+          } catch (err) {
+            setPhone(newPhone);
+            setPatientPassword(newPassword);
+            setError((err as Error).message);
+          }
         }}
       />
     </div>
