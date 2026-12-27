@@ -47,26 +47,40 @@ export function DashboardPage() {
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
         </div>
 
-        {/* أرقام اليوم كروت في الصفحة: الكل ثم كل حالة موجودة، وكلها بتجمع على إجمالي اليوم */}
-        <div className="grid2" style={{ marginBottom: 6 }}>
+        {/* الأربعة اللي طلبها، وتحتها شرايب لباقي الحالات الموجودة */}
+        <div className="grid2" style={{ marginBottom: 8 }}>
           <button className="stat" onClick={() => navigate('/today')}>
             <div className="stat-value">{ar(stats.all)}</div>
             <div className="stat-label">مواعيد اليوم</div>
           </button>
-          {statusCards.map(({ status, count }) => (
-            <button
-              key={status}
-              className="stat"
-              onClick={() => navigate(status === 'arrived' || status === 'in_room' ? '/today?only=waiting' : '/today')}
-            >
-              <div className="stat-value">{ar(count)}</div>
-              <div className="stat-label">{STATUS_LABEL[status as BookingStatus]}</div>
-            </button>
-          ))}
+          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
+            <div className="stat-value">{ar(stats.arrived)}</div>
+            <div className="stat-label">وصلوا العيادة</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
+            <div className="stat-value">{ar(stats.waiting)}</div>
+            <div className="stat-label">في الانتظار</div>
+          </button>
+          <button className="stat" onClick={() => navigate('/today')}>
+            <div className="stat-value">{ar(stats.byStatus.pending ?? 0)}</div>
+            <div className="stat-label">قيد التنفيذ</div>
+          </button>
         </div>
 
+        {statusCards.filter(({ status }) => !['pending', 'arrived', 'in_room'].includes(status)).length ? (
+          <div className="wrap" style={{ justifyContent: 'flex-start', marginBottom: 6 }}>
+            {statusCards
+              .filter(({ status }) => !['pending', 'arrived', 'in_room'].includes(status))
+              .map(({ status, count }) => (
+                <button key={status} className="chip chip-plum tiny" onClick={() => navigate('/today')}>
+                  {STATUS_LABEL[status as BookingStatus]} {ar(count)}
+                </button>
+              ))}
+          </div>
+        ) : null}
+
         <SectionTitle>اختصارات</SectionTitle>
-        <div className="grid2" style={{ gap: 8, gridTemplateColumns: `repeat(${shortcutCols}, 1fr)` }}>
+        <div className="grid2" style={{ gap: 8, gridTemplateColumns: `repeat(${Math.min(2, shortcutCols)}, 1fr)` }}>
           {visibleShortcuts.map((item) => (
             <button key={item.to} className="card clickable shortcut-tile" onClick={() => navigate(item.to)} style={{ padding: '14px 6px' }}>
               <div style={{ display: 'grid', placeItems: 'center', gap: 8 }}>
@@ -103,7 +117,6 @@ export function DashboardPage() {
         <div style={{ height: 12 }} />
       </div>
 
-      <div className="fab-dock" />
       <button className="fab fab-scan fab-square" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
         <Icon name="qr" size={18} />
       </button>

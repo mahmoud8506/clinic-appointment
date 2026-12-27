@@ -49,7 +49,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 .screen { padding: 0 18px 24px; }
-.screen.fab-space { padding-bottom: 200px; }
+.screen.fab-space { padding-bottom: 160px; }
 
 /* header */
 .hdr {
@@ -409,20 +409,18 @@ a { color: inherit; text-decoration: none; }
 .ag-stat b.ag-money { font-size: 14.5px; white-space: nowrap; }
 
 /* the floating buttons sit over a soft fade of the page colour, so a card is never hidden under them */
-.fab-dock {
-  position: fixed; left: 0; right: 0; bottom: 0; height: 152px;
-  background: var(--page-bg, #f6e9ef);
-  border-top: 1px solid transparent;
-  z-index: 18; pointer-events: none;
+.app::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 128px;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, var(--page-bg, #f6e9ef) 52%);
+  pointer-events: none; z-index: 15;
 }
-.fab-dock > * { pointer-events: auto; }
 
 /* the scan button is the smaller of the two floating buttons */
 .fab-square { width: 46px; height: 46px; padding: 0; border-radius: 16px; display: grid; place-items: center; }
 
 /* one look for every page: the same card, radius, spacing and type sizes */
-.shortcut-tile { display: grid; align-items: center; min-height: 104px; }
-.shortcut-label { font-size: 11.5px; text-align: center; white-space: nowrap; }
+.shortcut-tile { display: grid; align-items: center; min-height: 92px; }
+.shortcut-label { font-size: 12.5px; text-align: center; white-space: nowrap; }
 
 /* the day's numbers sit in the page body, in the same tiles the header used to carry */
 .ag-stats-body { margin-top: 14px; }

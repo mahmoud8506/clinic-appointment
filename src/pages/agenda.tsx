@@ -157,7 +157,6 @@ export function TodayPage() {
         ) : null}
       </div>
 
-      <div className="fab-dock" />
       <button className="fab fab-scan" onClick={() => navigate('/scan')}>
         <Icon name="qr" size={18} /> مسح الكود
       </button>
