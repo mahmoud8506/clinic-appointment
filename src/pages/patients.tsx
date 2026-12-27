@@ -10,6 +10,7 @@ import { BookingEditorSheet } from '../ui/booking-editor';
 import { InvoiceSheet } from '../ui/invoice';
 import { ar, todayISO, clock12, countNoun, longDate, money, shortDate } from '../lib/format';
 import { downloadFile } from '../lib/image';
+import { openWhatsApp } from '../lib/whatsapp-open';
 import { formatPhone, ageOf } from '../data/repo';
 
 export function PatientsPage() {
@@ -182,7 +183,7 @@ export function PatientFilePage({ id }: { id: number }) {
   async function sendCredentials() {
     if (!account) return;
     const message = `أهلاً ${patient!.name}،\nبيانات الدخول لحسابك في ${'عيادة'}:\nاسم المستخدم: ${account.username}\nكلمة السر: ${account.password}\nتقدر تحجزي وتتابعي مواعيدك من الموبايل.`;
-    window.open(whatsapp.link(patient!.phone, message), '_blank');
+    openWhatsApp(patient!.phone, message);
   }
 
   async function createAccount() {

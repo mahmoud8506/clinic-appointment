@@ -1,3 +1,4 @@
+import { openWhatsApp } from '../lib/whatsapp-open';
 import { useEffect, useState } from 'react';
 import type { Clinic, Patient } from '../data/types';
 import { ar, clock12, longDate } from '../lib/format';
@@ -266,7 +267,7 @@ export async function shareCard(canvas: HTMLCanvasElement, patient: Patient, cap
   await downloadCard(canvas, patient);
   const digits = phone.replace(/\D/g, '');
   const international = digits.startsWith('0') ? `20${digits.slice(1)}` : digits;
-  window.open(`https://wa.me/${international}?text=${encodeURIComponent(caption)}`, '_blank');
+  openWhatsApp(phone, caption);
   return 'saved';
 }
 

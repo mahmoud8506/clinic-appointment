@@ -9,6 +9,7 @@ import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView } from '../ui/patient-card';
 import { ar, addDays, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
+import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
@@ -383,7 +384,7 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
                 'الوقت': clock12(booking.time),
                 'الرقم': ar(booking.ref),
               });
-              window.open(whatsapp.link(booking.patient_phone, message), '_blank');
+              openWhatsApp(booking.patient_phone, message);
               await bookingsRepo.markConfirmationSent(id, session.role);
               await load();
               toast('تم إرسال التأكيد — الحجز بقى محجوز');
