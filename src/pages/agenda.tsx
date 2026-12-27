@@ -5,6 +5,7 @@ import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
 import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
@@ -267,6 +268,19 @@ export function TodayPage() {
           <div className="stack">
             <div className="muted small">{actions?.patient_name} · {actions?.visit_name}</div>
             <Button variant="ghost" block onClick={() => { if (actions) { navigate(`/patient/${actions.patient_id}`); setActions(null); } }}>فتح ملف المريضة</Button>
+            <Button variant="ghost" block onClick={async () => {
+              if (!actions) return;
+              const row = actions;
+              setActions(null);
+              const message = (clinic.whatsapp_reminder || '')
+                .split('{الاسم}').join(row.patient_name)
+                .split('{اليوم}').join(longDate(row.date))
+                .split('{الوقت}').join(clock12(row.time))
+                .split('{الساعة}').join(clock12(row.time))
+                .split('{الرقم}').join(row.ref);
+              if (!message.trim()) { toast('اكتب رسالة التذكير من «الحجز والتواصل» الأول'); return; }
+              openWhatsApp(row.patient_phone ?? '', message);
+            }}><Icon name="whatsapp" size={16} />إرسال تذكير</Button>
             {canEdit ? <Button block onClick={() => actions && openEdit(actions)}>تعديل الموعد</Button> : null}
             {canEdit ? <Button variant="ghost" block onClick={() => { if (actions) { setAskDelete(actions); setActions(null); } }}>حذف الموعد</Button> : null}
           </div>

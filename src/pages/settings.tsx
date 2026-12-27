@@ -213,30 +213,39 @@ export function BookingSettingsPage() {
   const [exam, setExam] = useState(clinic.exam_minutes);
   const [capacity, setCapacity] = useState(clinic.slot_capacity);
   const [template, setTemplate] = useState(clinic.whatsapp_template);
+  const [reminder, setReminder] = useState(clinic.whatsapp_reminder ?? '');
+  const [address, setAddress] = useState(clinic.address ?? '');
+  const [lat, setLat] = useState(clinic.lat === null || clinic.lat === undefined ? '' : String(clinic.lat));
+  const [lng, setLng] = useState(clinic.lng === null || clinic.lng === undefined ? '' : String(clinic.lng));
   const toast = useToast();
 
   return (
     <div>
       <Header title="الحجز والتواصل" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
-        <SectionTitle>رسالة الواتساب</SectionTitle>
+        <SectionTitle meta="كل رسالة ليها نصها، وبتتعدل من هنا">رسايل الواتساب</SectionTitle>
+        <TemplateEditor
+          label="قبول الحجز"
+          when="بتتبعت أول ما الحجز يتأكد — من كارت الحجز في «مواعيد اليوم» ومن ملف المريضة («إرسال تأكيد واتساب»)."
+          value={template}
+          onChange={setTemplate}
+        />
+        <TemplateEditor
+          label="تذكير"
+          when="بتتبعت قبل الموعد — من كارت الموعد في «مواعيد اليوم» («إرسال تذكير»)."
+          value={reminder}
+          onChange={setReminder}
+        />
+
+        <SectionTitle meta="بيظهر تحت الكود وعلى الورق">موقع العيادة</SectionTitle>
         <Card>
-          <div className="muted small" style={{ marginBottom: 8 }}>
-            استخدم {'{الاسم}'} و {'{اليوم}'} و {'{الوقت}'} و {'{الرقم}'} — تتبدل تلقائياً.
+          <Field label="العنوان" value={address} onChange={setAddress} placeholder="مثال: شارع الجمهورية، المنصورة" />
+          <div className="row" style={{ gap: 10, marginTop: 10 }}>
+            <div className="grow"><Field label="خط العرض (اختياري)" value={lat} onChange={setLat} inputMode="decimal" placeholder="31.04" /></div>
+            <div className="grow"><Field label="خط الطول (اختياري)" value={lng} onChange={setLng} inputMode="decimal" placeholder="31.38" /></div>
           </div>
-          <textarea
-            value={template}
-            onChange={(event) => setTemplate(event.target.value)}
-            rows={4}
-            style={{ width: '100%', border: '1px solid var(--border)', borderRadius: 14, padding: 12, fontSize: 14, background: '#fff' }}
-          />
-          <div className="field-label" style={{ marginTop: 12 }}>مثال للمريضة</div>
-          <div style={{ background: '#e7ffdb', borderRadius: 14, padding: 12, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
-            {template
-              .split('{الاسم}').join('ندى محمود')
-              .split('{اليوم}').join('الخميس ٣١ ديسمبر')
-              .split('{الوقت}').join('١٠:٠٠ ص')
-              .split('{الرقم}').join('A-٣١-١')}
+          <div className="muted tiny" style={{ marginTop: 8 }}>
+            الإحداثيات اختيارية — بتتطبع تحت الكود لو حبيت، ومش محتاجة أي خدمة خرائط.
           </div>
         </Card>
 
@@ -265,13 +274,79 @@ export function BookingSettingsPage() {
 
         <div style={{ marginTop: 16 }}>
           <Button block onClick={async () => {
-            await clinicRepo.update({ exam_minutes: exam, slot_capacity: capacity, whatsapp_template: template });
+            await clinicRepo.update({
+              whatsapp_template: template,
+              whatsapp_reminder: reminder,
+              address: address.trim(),
+              lat: lat.trim() ? Number(lat) : null,
+              lng: lng.trim() ? Number(lng) : null,
+            });
             await refreshClinic();
             toast('تم الحفظ');
           }}>حفظ</Button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** رموز جاهزة تتضاف بنقرة جوه الرسالة، وأي إيموجي من الكيبورد بيتحفظ زي ما هو. */
+const SYMBOLS = ['📅', '⏰', '📍', '❤️', '✅', '✨', '📞', '😊', '🎉', '💐', '🩺', '🚗'];
+
+function TemplateEditor({ label, when, value, onChange }: { label: string; when: string; value: string; onChange: (next: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  /** الرمز بيتحط مكان المؤشر بالظبط، والباقي بيفضل زي ما هو. */
+  function insert(symbol: string) {
+    const element = ref.current;
+    if (!element) { onChange(value + symbol); return; }
+    const start = element.selectionStart ?? value.length;
+    const end = element.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + symbol + value.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      element.focus();
+      element.setSelectionRange(start + symbol.length, start + symbol.length);
+    });
+  }
+
+  const example = value
+    .split('{الاسم}').join('ندى محمود')
+    .split('{اليوم}').join('الخميس 31 ديسمبر')
+    .split('{الوقت}').join('10:00 ص')
+    .split('{الساعة}').join('10:00 ص')
+    .split('{الرقم}').join('A-31-1');
+
+  return (
+    <Card>
+      <div className="row-between" style={{ marginBottom: 6 }}>
+        <span className="bold">{label}</span>
+        <span className="muted tiny">{ar(value.length)} حرف</span>
+      </div>
+      <div className="muted tiny" style={{ marginBottom: 8 }}>{when}</div>
+      <div className="muted small" style={{ marginBottom: 8 }}>
+        استخدم {'{الاسم}'} و {'{اليوم}'} و {'{الوقت}'} و {'{الساعة}'} و {'{الرقم}'} — تتبدل تلقائياً.
+      </div>
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        rows={4}
+        style={{ width: '100%', border: '1px solid var(--border)', borderRadius: 14, padding: 12, fontSize: 14, background: '#fff' }}
+      />
+      <div className="muted tiny" style={{ margin: '10px 0 6px' }}>رموز تضيفها بنقرة (أو اكتب إيموجي من الكيبورد):</div>
+      <div className="wrap" style={{ justifyContent: 'flex-start', gap: 6 }}>
+        {SYMBOLS.map((symbol) => (
+          <button key={symbol} className="slot" onClick={() => insert(symbol)} aria-label={`إضافة ${symbol}`} style={{ fontSize: 17, padding: '6px 10px' }}>
+            {symbol}
+          </button>
+        ))}
+      </div>
+      <div className="field-label" style={{ marginTop: 12 }}>مثال للمريضة</div>
+      <div style={{ background: '#e7ffdb', borderRadius: 14, padding: 12, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>
+        {example}
+      </div>
+    </Card>
   );
 }
 
@@ -328,8 +403,11 @@ function DoorCode({ clinic }: { clinic: Clinic }) {
       ctx.fillText('امسحي الكود بالموبايل واحجزي موعدك', W / 2, 1240);
       ctx.fillStyle = '#9b8a92';
       ctx.font = '400 34px "Cairo", "Tajawal", system-ui, sans-serif';
-      if (clinic.address) ctx.fillText(clinic.address, W / 2, 1330);
-      if (clinic.phone) ctx.fillText(formatPhone(clinic.phone), W / 2, 1390);
+      if (clinic.address) ctx.fillText(clinic.address, W / 2, 1320);
+      if (clinic.lat !== null && clinic.lat !== undefined && clinic.lng !== null && clinic.lng !== undefined) {
+        ctx.fillText(`${clinic.lat}, ${clinic.lng}`, W / 2, 1370);
+      }
+      if (clinic.phone) ctx.fillText(formatPhone(clinic.phone), W / 2, 1420);
     })();
   }, [clinic]);
 
@@ -340,6 +418,10 @@ function DoorCode({ clinic }: { clinic: Clinic }) {
       <div style={{ border: '1px solid var(--line)', borderRadius: 20, padding: 8 }}>
         <QrImage text={bookingUrl} size={220} />
       </div>
+      {clinic.address ? <div className="center small">{clinic.address}</div> : null}
+      {clinic.lat !== null && clinic.lat !== undefined && clinic.lng !== null && clinic.lng !== undefined ? (
+        <div className="center muted tiny" dir="ltr">{clinic.lat}, {clinic.lng}</div>
+      ) : null}
       <div className="muted tiny center" dir="ltr">{bookingUrl}</div>
       <Button block onClick={download}>تنزيل كود للطباعة</Button>
       <canvas ref={canvasRef} style={{ display: 'none' }} />

@@ -21,6 +21,10 @@ export interface Clinic {
   exam_minutes: number;
   slot_capacity: number;
   whatsapp_template: string;
+  /** رسالة التذكير قبل الموعد — نص لوحده، بيتعدل من «الحجز والتواصل». */
+  whatsapp_reminder: string;
+  lat: number | null;
+  lng: number | null;
   theme?: string | null;
 }
 
