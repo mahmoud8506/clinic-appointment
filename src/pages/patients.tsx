@@ -91,6 +91,7 @@ export function PatientsPage() {
           {rows.length === 0 ? <Card className="center muted">لا توجد نتائج</Card> : null}
         </div>
 
+      <div className="fab-dock" />
         <button className="fab" onClick={() => setAddOpen(true)}>
           <Icon name="plus" size={18} /> إضافة مريضة
         </button>

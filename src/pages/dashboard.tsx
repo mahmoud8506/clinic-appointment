@@ -4,6 +4,7 @@ import { bookingsRepo, statsRepo } from '../data/repo';
 import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Card, Header, RefBadge, SectionTitle, StatusChip } from '../ui/components';
+import { COUNTER_ORDER, STATUS_LABEL, type BookingStatus } from '../data/types';
 import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
@@ -18,7 +19,7 @@ const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose'
 
 export function DashboardPage() {
   const { clinic, session, can } = useApp();
-  const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; bookings: BookingRow[] }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [] });
+  const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; bookings: BookingRow[]; byStatus: Record<string, number> }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, bookings: [], byStatus: {} });
   const [recent, setRecent] = useState<BookingRow[]>([]);
   const today = todayISO();
 
@@ -28,7 +29,9 @@ export function DashboardPage() {
   }, [today]);
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
-  const pendingCount = stats.bookings.filter((booking) => booking.status === 'pending').length;
+  // Every state that exists gets a card, and the cards add up to the day's total.
+  const statusCards = COUNTER_ORDER.filter((status) => (stats.byStatus[status] ?? 0) > 0)
+    .map((status) => ({ status, count: stats.byStatus[status] ?? 0 }));
   const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
   const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
 
@@ -44,30 +47,28 @@ export function DashboardPage() {
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
         </div>
 
-        {/* أرقام اليوم كروت في الصفحة، وكل كارت بيفتح قائمته */}
+        {/* أرقام اليوم كروت في الصفحة: الكل ثم كل حالة موجودة، وكلها بتجمع على إجمالي اليوم */}
         <div className="grid2" style={{ marginBottom: 6 }}>
           <button className="stat" onClick={() => navigate('/today')}>
             <div className="stat-value">{ar(stats.all)}</div>
             <div className="stat-label">مواعيد اليوم</div>
           </button>
-          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
-            <div className="stat-value">{ar(stats.arrived)}</div>
-            <div className="stat-label">وصلوا العيادة</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
-            <div className="stat-value">{ar(stats.waiting)}</div>
-            <div className="stat-label">في الانتظار</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today')}>
-            <div className="stat-value">{ar(pendingCount)}</div>
-            <div className="stat-label">قيد التنفيذ</div>
-          </button>
+          {statusCards.map(({ status, count }) => (
+            <button
+              key={status}
+              className="stat"
+              onClick={() => navigate(status === 'arrived' || status === 'in_room' ? '/today?only=waiting' : '/today')}
+            >
+              <div className="stat-value">{ar(count)}</div>
+              <div className="stat-label">{STATUS_LABEL[status as BookingStatus]}</div>
+            </button>
+          ))}
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>
         <div className="grid2" style={{ gap: 8, gridTemplateColumns: `repeat(${shortcutCols}, 1fr)` }}>
           {visibleShortcuts.map((item) => (
-            <button key={item.to} className="card clickable" onClick={() => navigate(item.to)} style={{ padding: '14px 6px' }}>
+            <button key={item.to} className="card clickable shortcut-tile" onClick={() => navigate(item.to)} style={{ padding: '14px 6px' }}>
               <div style={{ display: 'grid', placeItems: 'center', gap: 8 }}>
                 <span style={{
                   width: 42, height: 42, borderRadius: 15, display: 'grid', placeItems: 'center',
@@ -76,7 +77,7 @@ export function DashboardPage() {
                 }}>
                   <Icon name={item.icon} size={21} />
                 </span>
-                <span className="bold" style={{ fontSize: 11.5, textAlign: 'center' }}>{item.label}</span>
+                <span className="bold shortcut-label">{item.label}</span>
               </div>
             </button>
           ))}
@@ -102,6 +103,7 @@ export function DashboardPage() {
         <div style={{ height: 12 }} />
       </div>
 
+      <div className="fab-dock" />
       <button className="fab fab-scan fab-square" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
         <Icon name="qr" size={18} />
       </button>
