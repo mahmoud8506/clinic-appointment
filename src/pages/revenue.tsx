@@ -85,35 +85,36 @@ export function RevenuePage() {
           </div>
         ) : null}
 
-        <div style={{
-          background: 'linear-gradient(150deg, #c2185b 0%, #a81450 60%, #8d1145 100%)',
-          borderRadius: 26, padding: 20, color: '#fff', marginTop: 14,
-          boxShadow: '0 16px 30px rgba(194,24,91,0.24)',
-        }}>
-          <div style={{ opacity: 0.9, fontWeight: 700 }}>
-            إجمالي الإيراد · {tab === 'day' ? 'اليوم' : tab === 'month' ? monthName : 'الفترة'}
-          </div>
-          <div style={{ fontSize: 34, fontWeight: 800, margin: '6px 0 12px' }}>{money(summary.total)}</div>
-          <div className="row" style={{ gap: 8 }}>
-            <span className="chip" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>{ar(summary.count)} زيارة مكتملة</span>
-            <span className="chip" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>متوسط الزيارة {money(summary.average)}</span>
-          </div>
+        <div className="stack" style={{ marginTop: 12 }}>
+          <Card>
+            <div className="muted small bold">إجمالي الإيراد · {tab === 'day' ? 'اليوم' : tab === 'month' ? monthName : 'الفترة'}</div>
+            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--rose)', margin: '4px 0 8px' }}>{money(summary.total)}</div>
+            <div className="wrap" style={{ justifyContent: 'flex-start' }}>
+              <span className="chip chip-plum tiny">{ar(summary.count)} زيارة مكتملة</span>
+              <span className="chip tiny">متوسط الزيارة {money(summary.average)}</span>
+            </div>
+          </Card>
         </div>
 
         <SectionTitle action={<button className="btn-plain" onClick={() => window.print()}>تصدير PDF</button>}>حسب نوع الزيارة · أعلى ٣</SectionTitle>
-        <div className="stack">
-          {summary.byType.slice(0, 3).map((item, index) => (
-            <div key={item.name}>
-              <div className="row-between" style={{ marginBottom: 6 }}>
-                <span className="bold">{item.name}</span>
-                <span className="bold" style={{ color: 'var(--rose)' }}>{money(item.total)}</span>
-              </div>
-              <div className="bar"><span style={{ width: `${Math.round((item.total / max) * 100)}%`, background: index === 0 ? 'var(--rose)' : index === 1 ? 'var(--plum)' : '#d98aa8' }} /></div>
-              <div className="muted tiny" style={{ textAlign: 'left' }}>{ar(item.count)} زيارة</div>
+        <Card>
+          {summary.byType.length === 0 ? (
+            <div className="center muted">لا توجد زيارات في هذه الفترة</div>
+          ) : (
+            <div className="stack">
+              {summary.byType.slice(0, 3).map((item, index) => (
+                <div key={item.name}>
+                  <div className="row-between" style={{ marginBottom: 6 }}>
+                    <span className="bold">{item.name}</span>
+                    <span className="bold" style={{ color: 'var(--rose)' }}>{money(item.total)}</span>
+                  </div>
+                  <div className="bar"><span style={{ width: `${Math.round((item.total / max) * 100)}%`, background: index === 0 ? 'var(--rose)' : index === 1 ? 'var(--plum)' : '#d98aa8' }} /></div>
+                  <div className="muted tiny" style={{ textAlign: 'left' }}>{ar(item.count)} زيارة</div>
+                </div>
+              ))}
             </div>
-          ))}
-          {summary.byType.length === 0 ? <Card className="center muted">لا توجد زيارات في هذه الفترة</Card> : null}
-        </div>
+          )}
+        </Card>
 
         {tab !== 'custom' ? (
           <>

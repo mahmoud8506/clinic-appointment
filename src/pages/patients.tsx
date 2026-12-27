@@ -44,7 +44,7 @@ export function PatientsPage() {
         title="المرضى"
         onBack
         backTo="/dashboard"
-        actions={<><button className="icon-btn plum" onClick={exportCsv} aria-label="تصدير"><Icon name="download" size={18} /></button><HeaderActions /></>}
+        actions={<><button className="icon-btn plum" onClick={() => setAddOpen(true)} aria-label="إضافة مريضة" title="إضافة مريضة"><Icon name="plus" size={18} /></button><button className="icon-btn plum" onClick={exportCsv} aria-label="تصدير"><Icon name="download" size={18} /></button><HeaderActions /></>}
       />
       <div className="screen">
         <div className="field" style={{ marginBottom: 12 }}>
@@ -90,10 +90,6 @@ export function PatientsPage() {
           ))}
           {rows.length === 0 ? <Card className="center muted">لا توجد نتائج</Card> : null}
         </div>
-
-        <button className="fab" onClick={() => setAddOpen(true)}>
-          <Icon name="plus" size={18} /> إضافة مريضة
-        </button>
       </div>
 
       <AddPatientSheet open={addOpen} onClose={() => setAddOpen(false)} onAdded={async (id) => { setAddOpen(false); await load(); navigate(`/patient/${id}`); }} />
