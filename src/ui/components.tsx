@@ -47,7 +47,7 @@ export function Chip({ children, tone = 'muted', className = '' }: { children: R
 }
 
 export function RefBadge({ value }: { value: string }) {
-  return <span className="chip chip-plum tiny" dir="ltr" style={{ padding: '2px 8px', flex: '0 0 auto' }}>#{ar(value)}</span>;
+  return <span className="chip chip-plum tiny" dir="ltr" style={{ padding: '2px 8px', flex: '0 0 auto' }}>{ar(value)}</span>;
 }
 
 export function StatusChip({ status }: { status: BookingStatus }) {

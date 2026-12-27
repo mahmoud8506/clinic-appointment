@@ -6,6 +6,7 @@ import {
 } from './types';
 import { DEFAULT_PERMS, type PageId, type Perm, type PermRole } from '../lib/permissions';
 import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
+import { decryptText, encryptText, generatePassword } from '../lib/secret';
 
 async function q<T>(sql: string, params: SqlValue[] = []): Promise<T[]> {
   return getDriver().query<T>(sql, params);
@@ -222,7 +223,15 @@ export const patientsRepo = {
     await run('INSERT INTO patients (file_no, name, phone, birth_year, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       [fileNo, input.name, input.phone.replace(/\s/g, ''), input.birth_year ?? null, input.notes ?? '', stamp()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
-    return Number(rows[0].id);
+    const id = Number(rows[0].id);
+    // Every file gets a login with a password issued with it: username is her
+    // mobile, or her file number when she has no mobile.
+    const username = input.phone.replace(/\s/g, '') || fileNo;
+    const taken = await q<{ id: number }>('SELECT id FROM users WHERE username = ?', [username]);
+    if (!taken.length) {
+      await usersRepo.create({ role: 'patient', name: input.name, username, patient_id: id });
+    }
+    return id;
   },
   async update(id: number, patch: Partial<Patient>): Promise<void> {
     if (patch.file_no !== undefined && patch.file_no !== null) {
@@ -259,14 +268,29 @@ export const usersRepo = {
   async staff(): Promise<User[]> {
     return q<User>("SELECT * FROM users WHERE role IN ('doctor','secretary') AND is_active = 1 ORDER BY CASE WHEN role = 'doctor' THEN 0 ELSE 1 END, id");
   },
-  async create(input: { role: User['role']; name: string; username: string; password: string; patient_id?: number | null }): Promise<number> {
-    await run('INSERT INTO users (role, username, password, pass_hash, name, patient_id) VALUES (?, ?, ?, ?, ?, ?)',
-      [input.role, toLatin(input.username).replace(/\s/g, ''), input.password, hashPassword(input.password), input.name, input.patient_id ?? null]);
+  /**
+   * A password is issued with the account: six digits when nobody typed one.
+   * It is stored encrypted beside the hash, never as readable text.
+   */
+  async create(input: { role: User['role']; name: string; username: string; password?: string; patient_id?: number | null }): Promise<number> {
+    const password = (input.password ?? '').trim() || generatePassword();
+    const enc = await encryptText(password);
+    await run('INSERT INTO users (role, username, password, pass_hash, password_enc, name, patient_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [input.role, toLatin(input.username).replace(/\s/g, ''), '', hashPassword(password), enc, input.name, input.patient_id ?? null]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     return Number(rows[0].id);
   },
   async setPassword(id: number, password: string): Promise<void> {
-    await run('UPDATE users SET password = ?, pass_hash = ? WHERE id = ?', [password, hashPassword(password), id]);
+    await run('UPDATE users SET password = ?, pass_hash = ?, password_enc = ? WHERE id = ?',
+      ['', hashPassword(password), await encryptText(password), id]);
+  },
+  /** The issued password, decrypted for the staff screen. */
+  async passwordOf(user: User): Promise<string> {
+    if (user.password_enc) {
+      const plain = await decryptText(user.password_enc);
+      if (plain) return plain;
+    }
+    return user.password ?? '';
   },
   async touchLogin(id: number): Promise<void> {
     await run('UPDATE users SET last_login = ? WHERE id = ?', [stamp(), id]);

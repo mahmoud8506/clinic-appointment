@@ -143,7 +143,8 @@ export function PatientFilePage({ id }: { id: number }) {
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [visits, setVisits] = useState<VisitRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
-  const [account, setAccount] = useState<{ username: string; password: string } | null>(null);
+  const [account, setAccount] = useState<{ id: number; username: string; password: string } | null>(null);
+  const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [menu, setMenu] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -167,7 +168,7 @@ export function PatientFilePage({ id }: { id: number }) {
     }
     setChanges(log);
     const user = await usersRepo.forPatient(id);
-    setAccount(user ? { username: user.username, password: user.password } : null);
+    setAccount(user ? { id: user.id, username: user.username, password: await usersRepo.passwordOf(user) } : null);
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
@@ -189,10 +190,20 @@ export function PatientFilePage({ id }: { id: number }) {
   }
 
   async function createAccount() {
-    const password = String(Math.floor(1000 + Math.random() * 9000));
-    await usersRepo.create({ role: 'patient', name: patient!.name, username: patient!.phone, password, patient_id: patient!.id });
+    // The password is issued with the account; it is stored encrypted beside the hash.
+    await usersRepo.create({ role: 'patient', name: patient!.name, username: patient!.phone || String(patient!.file_no), patient_id: patient!.id });
     await load();
     toast('تم إنشاء حساب للمريضة');
+  }
+
+  async function changePassword() {
+    const wanted = newPassword.trim();
+    if (wanted.length < 4) { toast('كلمة السر ٤ حروف أو أرقام على الأقل'); return; }
+    if (!account) return;
+    await usersRepo.setPassword(account.id, wanted);
+    setNewPassword('');
+    await load();
+    toast('اتغيرت كلمة السر');
   }
 
   return (
@@ -278,7 +289,11 @@ export function PatientFilePage({ id }: { id: number }) {
                   <Button variant="ghost" block className="btn-sm" onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'إخفاء' : 'إظهار'}</Button>
                   <Button variant="soft" block className="btn-sm" onClick={sendCredentials}><Icon name="whatsapp" size={15} />إرسال البيانات واتساب</Button>
                 </div>
-                <div className="muted tiny center" style={{ marginTop: 8 }}>افتراضية — اطلب منها تغييرها من صفحة «حسابي»</div>
+                <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                  <input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="كلمة سر جديدة" dir="ltr" style={{ flex: 1 }} />
+                  <Button variant="ghost" className="btn-sm" onClick={changePassword}>تغيير</Button>
+                </div>
+                <div className="muted tiny center" style={{ marginTop: 8 }}>اتولدت مع الملف ومحفوظة مشفرة — تقدر تغيّرها من هنا أو من صفحة «حسابي».</div>
               </>
             ) : (
               <Button variant="soft" block onClick={createAccount}>إنشاء حساب وإرساله للمريضة</Button>

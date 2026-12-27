@@ -77,6 +77,7 @@ export interface User {
   username: string;
   password: string;
   pass_hash: string;
+  password_enc?: string | null;
   name: string;
   patient_id: number | null;
   is_active: number;
