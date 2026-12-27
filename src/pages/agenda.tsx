@@ -40,13 +40,17 @@ export function TodayPage() {
   }
 
   // One set drives the counters, the chips and the list: what he counts is what he sees.
-  // الزيارة اللي خلصت مابتتحسبش في الأرقام ولا في الفلاتر — بتفضل في القائمة بس
-  const scoped = bookings.filter((booking) => booking.status !== 'done');
+  // كل حجز داخل في العدّاد بتاع حالته، فمجموع الحالات = إجمالي اليوم بالظبط
+  const scoped = bookings;
   const shown = filter === 'all' ? bookings : bookings.filter((booking) => booking.status === filter);
   const arrivedCount = scoped.filter((booking) => ['arrived', 'in_room', 'done'].includes(booking.status)).length;
   const waitingCount = scoped.filter((booking) => ['arrived', 'in_room'].includes(booking.status)).length;
   const statusCounts: Partial<Record<BookingStatus, number>> = {};
   for (const booking of scoped) statusCounts[booking.status] = (statusCounts[booking.status] ?? 0) + 1;
+  const presentStates = COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0);
+  // خلايا الشريط: اليوم + كل حالة موجودة. لغاية 4 في صف واحد، وأكتر من كده صفين متوازنين
+  const counterCells = 1 + presentStates.length;
+  const counterCols = counterCells <= 4 ? counterCells : Math.ceil(counterCells / 2);
   const chips: Array<{ key: 'all' | BookingStatus; label: string; count: number }> = [
     ...COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0)
       .map((status) => ({ key: status as 'all' | BookingStatus, label: STATUS_LABEL[status], count: statusCounts[status] ?? 0 })),
@@ -91,9 +95,9 @@ export function TodayPage() {
         </div>
 
         {/* اليوم مع كل حالة موجودة، فالأرقام بتجمع على إجمالي اليوم */}
-        <div className="ag-stats-row">
+        <div className="ag-stats-row" style={{ gridTemplateColumns: `repeat(${counterCols}, minmax(0, 1fr))` }}>
           <div className="ag-stat"><b>{ar(bookings.length)}</b><span>اليوم</span></div>
-          {COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0).map((status) => (
+          {presentStates.map((status) => (
             <div className="ag-stat" key={status}><b>{ar(statusCounts[status] ?? 0)}</b><span>{STATUS_LABEL[status]}</span></div>
           ))}
         </div>

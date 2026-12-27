@@ -190,8 +190,8 @@ export const patientsRepo = {
     const rows = await q<PatientRow>(`
       SELECT p.*,
         (SELECT COUNT(*) FROM visits v WHERE v.patient_id = p.id) AS visits_count,
-        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
-        (SELECT b.status FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now') ORDER BY b.date LIMIT 1) AS next_status,
+        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','arrived','in_room') AND b.date >= date('now')) AS next_date,
+        (SELECT b.status FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','arrived','in_room') AND b.date >= date('now') ORDER BY b.date LIMIT 1) AS next_status,
         (SELECT MAX(b.date) FROM bookings b WHERE b.patient_id = p.id) AS last_date,
         (SELECT COALESCE(SUM(v.price), 0) FROM visits v WHERE v.patient_id = p.id) AS total_revenue
       FROM patients p
@@ -206,7 +206,7 @@ export const patientsRepo = {
     const rows = await q<PatientRow>(`
       SELECT p.*,
         (SELECT COUNT(*) FROM visits v WHERE v.patient_id = p.id) AS visits_count,
-        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','confirmed','arrived','in_room') AND b.date >= date('now')) AS next_date,
+        (SELECT MIN(b.date) FROM bookings b WHERE b.patient_id = p.id AND b.status IN ('pending','booked','arrived','in_room') AND b.date >= date('now')) AS next_date,
         NULL AS next_status,
         (SELECT MAX(b.date) FROM bookings b WHERE b.patient_id = p.id) AS last_date,
         (SELECT COALESCE(SUM(v.price), 0) FROM visits v WHERE v.patient_id = p.id) AS total_revenue
@@ -391,9 +391,6 @@ export const bookingsRepo = {
   async setStatus(id: number, status: BookingStatus): Promise<void> {
     await run('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
   },
-  async confirm(id: number): Promise<void> {
-    await run("UPDATE bookings SET status = 'confirmed' WHERE id = ? AND status = 'booked'", [id]);
-  },
   /** The WhatsApp confirmation went out: «قيد التنفيذ» becomes «محجوز». */
   async markConfirmationSent(id: number, actor = 'staff'): Promise<void> {
     const booking = await bookingsRepo.get(id);
@@ -466,9 +463,6 @@ export const bookingsRepo = {
       raised += 1;
     }
     return raised;
-  },
-  async markNoShow(id: number): Promise<void> {
-    await run("UPDATE bookings SET status = 'no_show' WHERE id = ?", [id]);
   },
   async cancel(id: number): Promise<void> {
     await run("UPDATE bookings SET status = 'cancelled' WHERE id = ?", [id]);

@@ -108,11 +108,11 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
   const todayBookings: Array<[number, number, string, string, string, number | null]> = [
     [2, 1, '11:00', 'booked', '', null],
     [3, 3, '11:30', 'arrived', 'سونار رباعي الأبعاد', 2],
-    [4, 1, '12:00', 'booked', '', null],
-    [5, 1, '12:30', 'arrived', '', 3],
-    [6, 2, '12:30', 'no_show', '', null],
+    [4, 1, '12:00', 'pending', '', null],
+    [5, 1, '12:30', 'in_room', '', 3],
+    [6, 2, '12:30', 'done', '', null],
     [1, 2, '13:30', 'arrived', 'متابعة حمل — الأسبوع ٢٤', 1],
-    [7, 5, '14:00', 'booked', 'A-26-1', null],
+    [7, 5, '14:00', 'cancelled', 'A-26-1', null],
     [8, 6, '14:30', 'booked', 'A-26-2', null],
   ];
   // نفس شكل رقم الحجز اللي في التطبيق: حرف لكل ساعتين + يوم الشهر + رقم داخل البلوك

@@ -76,7 +76,7 @@ export const MIGRATIONS: Record<number, string[]> = {
        doctor_id INTEGER REFERENCES doctors(id),
        date TEXT NOT NULL,                   -- YYYY-MM-DD
        time TEXT NOT NULL,                   -- HH:MM
-       status TEXT NOT NULL,                 -- booked | confirmed | arrived | in_room | done | no_show | cancelled
+       status TEXT NOT NULL,                 -- booked | arrived | in_room | done | cancelled (الحالات في الكود)
        queue_no INTEGER,                     -- sequential by arrival, per day
        notes TEXT NOT NULL DEFAULT '',
        price INTEGER,

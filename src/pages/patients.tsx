@@ -159,7 +159,7 @@ export function PatientFilePage({ id }: { id: number }) {
     setVisits(await visitsRepo.forPatient(id));
     const rows = await bookingsRepo.forPatient(id);
     setBookings(rows);
-    const open = rows.filter((row) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(row.status));
+    const open = rows.filter((row) => ['pending', 'booked', 'arrived', 'in_room'].includes(row.status));
     setExtras(await itemsRepo.totalsForBookings(open.map((row) => row.id)));
     const log: Record<number, string> = {};
     for (const row of open) {
@@ -179,7 +179,7 @@ export function PatientFilePage({ id }: { id: number }) {
 
   // Only future bookings count as «قادم»: a date that already passed is never shown as the next appointment.
   const upcoming = bookings
-    .filter((booking) => ['pending', 'booked', 'confirmed', 'arrived', 'in_room'].includes(booking.status) && booking.date >= todayISO())
+    .filter((booking) => ['pending', 'booked', 'arrived', 'in_room'].includes(booking.status) && booking.date >= todayISO())
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const age = ageOf(patient.birth_year);
 
