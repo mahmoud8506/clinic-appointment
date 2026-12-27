@@ -78,9 +78,12 @@ export function PortalPage() {
               <span style={{ opacity: 0.9, fontWeight: 700 }}>موعدك القادم</span>
               <span className="chip" dir="ltr" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>{next.ref}</span>
             </div>
-            <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
-              <span style={{ fontSize: 22, fontWeight: 800 }}>{next.visit_name}</span>
-              <span className="chip" style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'nowrap' }}>
+              <span style={{ fontSize: 22, fontWeight: 800, whiteSpace: 'nowrap' }}>{next.visit_name}</span>
+              <span className="chip" style={{
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                fontSize: 12, padding: '2px 8px', whiteSpace: 'nowrap', flexShrink: 0,
+              }}>
                 {next.status === 'pending' ? 'قيد التنفيذ' : 'تم تأكيد الحجز'}
               </span>
             </div>
