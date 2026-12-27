@@ -5,7 +5,7 @@ import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, addDays, clock12, countNoun, longDate, money, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
+import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
   const { canSeeMoney, clinic, session } = useApp();
@@ -103,10 +103,9 @@ export function TodayPage() {
         </div>
 
         <div className="sect ag-sect">
-          <h2>
-            {date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
-            <button className="qic" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}><Icon name="clipboard" size={15} /></button>
-          </h2>
+          <button className="qic qic-lg" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}>
+            <Icon name="clipboard" size={18} />
+          </button>
           <span>اضغط الاسم لفتح الملف</span>
         </div>
 

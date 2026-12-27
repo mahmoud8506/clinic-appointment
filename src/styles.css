@@ -429,3 +429,5 @@ a { color: inherit; text-decoration: none; }
 .ag-stats-body .ag-stat { background: var(--card, #fff); border: 1px solid var(--line); }
 .ag-stats-body .ag-stat b { color: var(--rose); }
 .ag-stats-body .ag-stat span { color: var(--muted); }
+
+.qic-lg { width: 34px; height: 34px; border-radius: 12px; }
