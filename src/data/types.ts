@@ -142,7 +142,7 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   booked: 'محجوز',
   confirmed: 'مؤكد',
   arrived: 'وصلت العيادة',
-  in_room: 'في الحجرة',
+  in_room: 'في الكشف',
   done: 'خلصت',
   no_show: 'لم تحضر',
   cancelled: 'ملغي',

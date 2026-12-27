@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, statsRepo } from '../data/repo';
-import { COUNTER_ORDER, STATUS_LABEL, type BookingRow } from '../data/types';
+import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, addDays, clock12, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
+import { ar, addDays, clock12, countNoun, longDate, money, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
-  const { canSeeMoney, session } = useApp();
+  const { canSeeMoney, clinic, session } = useApp();
   const only = new URLSearchParams(location.hash.split('?')[1] ?? '').get('only');
+  const [filter, setFilter] = useState<'all' | BookingStatus>(only === 'arrived' || only === 'waiting' ? 'arrived' : 'all');
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; byStatus: Record<string, number> }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, byStatus: {} });
   const today = todayISO();
@@ -38,97 +39,113 @@ export function TodayPage() {
     await load();
   }
 
+  // One set drives the counters, the chips and the list: what he counts is what he sees.
+  const scoped = bookings;
+  const shown = filter === 'all' ? scoped : scoped.filter((booking) => booking.status === filter);
+  const arrivedCount = scoped.filter((booking) => ['arrived', 'in_room', 'done'].includes(booking.status)).length;
+  const waitingCount = scoped.filter((booking) => ['arrived', 'in_room'].includes(booking.status)).length;
+  const statusCounts: Partial<Record<BookingStatus, number>> = {};
+  for (const booking of scoped) statusCounts[booking.status] = (statusCounts[booking.status] ?? 0) + 1;
+  const chips: Array<{ key: 'all' | BookingStatus; label: string; count: number }> = [
+    { key: 'all', label: 'الكل', count: scoped.length },
+    ...COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0)
+      .map((status) => ({ key: status as 'all' | BookingStatus, label: STATUS_LABEL[status], count: statusCounts[status] ?? 0 })),
+  ];
+
   return (
     <div>
-      <Header
-        title={date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}
-        onBack
-        backTo="/dashboard"
-        actions={<><button className="icon-btn plain" onClick={() => navigate('/scan')} aria-label="مسح الكود"><Icon name="scan" size={18} /></button><button className="icon-btn plain" onClick={() => navigate('/queue')} aria-label="قائمة الانتظار"><Icon name="qr" size={18} /></button><HeaderActions /></>}
-      />
-      <div className="screen fab-space">
-        <div className="row-between" style={{ marginBottom: 10 }}>
+      <div className="ag-hero">
+        <div className="ag-hero-top">
           <div className="row" style={{ gap: 6 }}>
-            <button className="icon-btn plain" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي">
-              <Icon name="forward" size={18} />
-            </button>
-            <button className="icon-btn plain" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="الأسبوع السابق">
-              <Icon name="back" size={18} />
-            </button>
+            <button className="ag-ic" onClick={() => navigate('/dashboard')} aria-label="رجوع"><Icon name="back" size={18} /></button>
+            <button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>
           </div>
-          <button className="btn-plain" onClick={() => setMonthOpen(true)}>عرض الشهر</button>
+          <div className="row" style={{ gap: 6 }}>
+            <button className="ag-ic" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button>
+            <HeaderActions />
+          </div>
+        </div>
+        <h1 className="ag-title">{date === today ? 'مواعيد اليوم' : `مواعيد ${WEEKDAYS[parseISO(date).getDay()]}`}</h1>
+        <div className="ag-sub">{longDate(date)}{clinic?.name ? ` · ${clinic.name}` : ''}</div>
+        <div className="ag-stats">
+          <div className="ag-stat"><b>{ar(scoped.length)}</b><span>كل المواعيد</span></div>
+          <div className="ag-stat"><b>{ar(arrivedCount)}</b><span>وصلوا</span></div>
+          <div className="ag-stat"><b>{ar(waitingCount)}</b><span>في الانتظار</span></div>
+          {canSeeMoney ? <div className="ag-stat"><b className="ag-money">{money(stats.revenue)}</b><span>إيراد اليوم</span></div> : null}
+        </div>
+      </div>
+
+      <div className="screen fab-space">
+        <div className="ag-month">
+          <button className="ag-arrow" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي"><Icon name="back" size={16} /></button>
+          <button className="btn-plain bold" onClick={() => setMonthOpen(true)}>
+            {MONTHS[parseISO(date).getMonth()]} {ar(parseISO(date).getFullYear())}
+          </button>
+          <button className="ag-arrow" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="الأسبوع السابق"><Icon name="forward" size={16} /></button>
         </div>
 
-        <div className="daystrip">
+        <div className="ag-days">
           {week.map((day) => {
-            const isToday = day === today;
             const active = day === date;
+            const isToday = day === today;
             return (
-              <button
-                key={day}
-                className={`daychip ${active ? 'active' : ''} ${isToday && !active ? 'today' : ''}`}
-                onClick={() => setDate(day)}
-              >
-                <span className="daychip-name">{WEEKDAYS[parseISO(day).getDay()]}</span>
-                <span className="daychip-date">{ar(parseISO(day).getDate())}</span>
-                <span className="daychip-count">{ar(counts[day] ?? 0)}</span>
+              <button key={day} className={`ag-day ${active ? 'active' : ''} ${isToday && !active ? 'today' : ''}`} onClick={() => setDate(day)}>
+                <span className="ag-day-name">{WEEKDAYS[parseISO(day).getDay()]}</span>
+                <span className="ag-day-num">{ar(parseISO(day).getDate())}</span>
+                <span className="ag-day-count">{countNoun(counts[day] ?? 0, 'موعد', 'موعدين', 'مواعيد', 'موعد')}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="row-between" style={{ margin: '12px 0' }}>
-          <Chip tone="rose">{date === today ? 'اليوم' : shortDate(date)}</Chip>
-          <span className="bold">{longDate(date)}</span>
-        </div>
-
-        <div className="grid2" style={{ gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          <Stat value={ar(stats.all)} label="الكل" />
-          {COUNTER_ORDER.filter((status) => (stats.byStatus[status] ?? 0) > 0).map((status) => (
-            <Stat key={status} value={ar(stats.byStatus[status] ?? 0)} label={STATUS_LABEL[status]} />
+        <div className="ag-filters">
+          {chips.map((chip) => (
+            <button key={chip.key} className={`ag-f ${filter === chip.key ? 'active' : ''}`} onClick={() => setFilter(chip.key)}>
+              {chip.label}
+              <b>{ar(chip.count)}</b>
+            </button>
           ))}
         </div>
 
-        <SectionTitle
-          meta={only ? 'قائمة مفلترة — ارجع لـ«مواعيد اليوم» للكل' : 'اضغط الاسم لفتح الملف'}
-          action={<button className="icon-btn plain" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}><Icon name="clipboard" size={18} /></button>}
-        >
-          {only === 'arrived' ? 'اللي وصلوا العيادة' : only === 'waiting' ? 'اللي في الانتظار' : date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
-        </SectionTitle>
-        <div className="stack">
-          {bookings.filter((booking) => {
-            if (only === 'arrived') return ['arrived', 'in_room', 'done'].includes(booking.status);
-            if (only === 'waiting') return ['arrived', 'in_room'].includes(booking.status);
-            return true;
-          }).map((booking) => {
-            const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
-            return (
-              <Card key={booking.id} className="tight">
-                <div style={{ display: 'grid', gap: 8 }}>
-                  <button style={{ textAlign: 'start', minWidth: 0, width: '100%' }} onClick={() => navigate(`/patient/${booking.patient_id}`)}>
-                    <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                      <span className="bold" style={{ fontSize: 15.5 }}>{booking.patient_name}</span>
-                      <RefBadge value={booking.ref} />
-                    </div>
-                    <div className="muted small">{booking.visit_name} · {clock12(booking.time)}</div>
-                    <div className="row" style={{ gap: 6, marginTop: 4, justifyContent: 'flex-start' }}>
-                      <StatusChip status={booking.status} />
-                      {booking.queue_no ? (
-                        <span className="bold small" style={{ color: 'var(--green)' }}>دور {ar(booking.queue_no)}</span>
-                      ) : null}
-                    </div>
-                  </button>
-                  {arrived ? null : (
-                    <Button variant="primary" block className="btn-sm" onClick={() => arrive(booking.id)}>تأكيد حضور</Button>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-          {bookings.length === 0 ? <Card className="center muted">{date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم'}</Card> : null}
+        <div className="sect ag-sect">
+          <h2>
+            {date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
+            <button className="qic" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}><Icon name="clipboard" size={15} /></button>
+          </h2>
+          <span>{ar(shown.length)} في القائمة · اضغط الاسم لفتح الملف</span>
         </div>
 
-
+        <div className="ag-list">
+          {shown.map((booking) => {
+            const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
+            return (
+              <div key={booking.id} className={`ag-card st-${booking.status}`}>
+                <div className="ag-side">
+                  <b>{clock12(booking.time)}</b>
+                  {booking.queue_no ? <span className="ag-q">دور {ar(booking.queue_no)}</span> : null}
+                </div>
+                <button className="ag-body" onClick={() => navigate(`/patient/${booking.patient_id}`)}>
+                  <div className="ag-name">{booking.patient_name}</div>
+                  <div className="ag-type">{booking.visit_name}</div>
+                  <div className="ag-tags">
+                    <StatusChip status={booking.status} />
+                    <RefBadge value={booking.ref} />
+                  </div>
+                </button>
+                {arrived ? null : (
+                  <button className="ag-arrive" onClick={() => arrive(booking.id)}>حضور</button>
+                )}
+              </div>
+            );
+          })}
+          {shown.length === 0 ? (
+            <Card className="center muted">
+              {filter === 'all'
+                ? (date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم')
+                : `لا يوجد أحد بحالة «${STATUS_LABEL[filter as BookingStatus]}» في هذا اليوم`}
+            </Card>
+          ) : null}
+        </div>
 
         <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
           <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />
@@ -140,7 +157,6 @@ export function TodayPage() {
             حساب السكرتيرة يعرض أجندة اليوم فقط، بدون أسعار أو إجماليات.
           </div>
         ) : null}
-
       </div>
 
       <button className="fab fab-scan" onClick={() => navigate('/scan')}>
@@ -178,7 +194,7 @@ export function QueuePage() {
     await load();
   }
 
-  /** «التالي»: اللي في الحجرة يخلص، واللي بعده يدخل مكانه — واحد بس في الحجرة. */
+  /** «التالي»: اللي في الكشف يخلص، واللي بعده يدخل مكانه — واحد بس في الكشف. */
   async function callNext() {
     if (current && current.status === 'in_room') {
       await bookingsRepo.complete(current.id);
@@ -199,7 +215,7 @@ export function QueuePage() {
       <Header title="قائمة الانتظار" subtitle={longDate(today)} onBack backTo="/today" actions={<HeaderActions />} />
       <div className="screen">
         <div className="row" style={{ gap: 8, marginBottom: 12, justifyContent: 'flex-start' }}>
-          <Chip tone="rose">{ar(inRoom ? 1 : 0)} في الحجرة</Chip>
+          <Chip tone="rose">{ar(inRoom ? 1 : 0)} في الكشف</Chip>
           <Chip tone="plum">{ar(waiting.length)} في الانتظار</Chip>
         </div>
 
@@ -217,7 +233,7 @@ export function QueuePage() {
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{current.patient_name}</div>
             <div style={{ opacity: 0.9, marginBottom: 14 }}>
-              {current.visit_name} · {clock12(current.time)} · في الحجرة
+              {current.visit_name} · {clock12(current.time)} · في الكشف
             </div>
             <div className="row" style={{ gap: 10 }}>
               <Button variant="ghost" block onClick={completeCurrent} disabled={busy}>تمت الزيارة</Button>
@@ -234,7 +250,7 @@ export function QueuePage() {
           </div>
         ) : (
           <Card className="center">
-            <div className="bold">لا يوجد أحد في الحجرة</div>
+            <div className="bold">لا يوجد أحد في الكشف</div>
             <div className="muted small">سجّل الحضور من صفحة مواعيد اليوم</div>
             <div style={{ marginTop: 10 }}>
               <Button variant="ghost" onClick={() => navigate('/today')}>مواعيد اليوم</Button>
