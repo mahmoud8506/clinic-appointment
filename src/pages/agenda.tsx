@@ -118,17 +118,21 @@ export function TodayPage() {
                   <b>{clock12(booking.time)}</b>
                   {booking.queue_no ? <span className="ag-q">دور {ar(booking.queue_no)}</span> : null}
                 </div>
-                <button className="ag-body" onClick={() => navigate(`/patient/${booking.patient_id}`)}>
+                <div className="ag-body">
                   <div className="ag-name">{booking.patient_name}</div>
                   <div className="ag-type">{booking.visit_name}</div>
                   <div className="ag-tags">
                     <StatusChip status={booking.status} />
                     <RefBadge value={booking.ref} />
                   </div>
-                </button>
+                </div>
                 {arrived ? null : (
                   <button className="ag-arrive" onClick={() => arrive(booking.id)}>حضور</button>
                 )}
+                {/* السهم وحده بيفتح ملف المريضة — باقي الكارت مابيعملش حاجة */}
+                <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
+                  <Icon name="back" size={16} />
+                </button>
               </div>
             );
           })}
