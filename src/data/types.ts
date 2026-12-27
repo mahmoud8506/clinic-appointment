@@ -25,6 +25,8 @@ export interface Clinic {
   whatsapp_reminder: string;
   lat: number | null;
   lng: number | null;
+  /** لينك كود الباب — فاضي يعني اللينك الافتراضي للتطبيق. */
+  door_link: string;
   theme?: string | null;
 }
 

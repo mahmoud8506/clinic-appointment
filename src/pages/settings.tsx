@@ -354,8 +354,30 @@ function TemplateEditor({ label, when, value, onChange }: { label: string; when:
 function DoorCode({ clinic }: { clinic: Clinic }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const toast = useToast();
+  const { refreshClinic } = useApp();
 
-  const bookingUrl = `${location.origin}${location.pathname}#/guest`;
+  const defaultUrl = `${location.origin}${location.pathname}#/guest`;
+  const [link, setLink] = useState(clinic.door_link || defaultUrl);
+  const [linkError, setLinkError] = useState('');
+  const bookingUrl = clinic.door_link || defaultUrl;
+
+  /** اللينك لازم يكون لينك فعلاً قبل ما نبني منه QR. */
+  function checkLink(value: string): string {
+    const trimmed = value.trim();
+    if (!trimmed) return 'اكتب اللينك';
+    if (!/^https?:\/\//i.test(trimmed)) return 'اللينك لازم يبدأ بـ http:// أو https://';
+    try { new URL(trimmed); } catch { return 'اللينك مش صحيح'; }
+    return '';
+  }
+
+  async function saveLink() {
+    const problem = checkLink(link);
+    setLinkError(problem);
+    if (problem) return;
+    await clinicRepo.update({ door_link: link.trim() });
+    await refreshClinic();
+    toast('تم حفظ اللينك');
+  }
 
   async function download() {
     const canvas = canvasRef.current;
@@ -418,6 +440,13 @@ function DoorCode({ clinic }: { clinic: Clinic }) {
       <div className="center" style={{ fontSize: 20, fontWeight: 800 }}>احجزي من هنا</div>
       <div style={{ border: '1px solid var(--line)', borderRadius: 20, padding: 8 }}>
         <QrImage text={bookingUrl} size={220} />
+      </div>
+      <div className="muted tiny center" dir="ltr">{bookingUrl}</div>
+      <Field label="لينك الكود" value={link} onChange={(value) => { setLink(value); setLinkError(''); }} placeholder={defaultUrl} />
+      {linkError ? <div className="notice">{linkError}</div> : null}
+      <div className="row" style={{ gap: 8 }}>
+        <Button variant="ghost" block onClick={() => { setLink(defaultUrl); setLinkError(''); }}>اللينك الافتراضي</Button>
+        <Button block onClick={saveLink}>حفظ اللينك</Button>
       </div>
 
       {clinic.address ? <div className="center small">{clinic.address}</div> : null}
