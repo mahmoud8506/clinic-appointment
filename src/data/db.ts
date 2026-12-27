@@ -60,7 +60,11 @@ export async function replaceDatabaseFile(bytes: Uint8Array): Promise<void> {
   });
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction('files', 'readwrite');
-    tx.objectStore('files').put(bytes, 'clinic.db');
+    const store = tx.objectStore('files');
+    store.put(bytes, 'clinic.db');
+    // رقم إصدار جديد: النوافذ التانية هتقرأ الملف المستورد قبل أي عملية.
+    const rev = store.get('clinic.rev');
+    rev.onsuccess = () => store.put(Number(rev.result ?? 0) + 1, 'clinic.rev');
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
