@@ -54,17 +54,12 @@ export function TodayPage() {
     statusCounts[key] = (statusCounts[key] ?? 0) + 1;
   }
   // الشريط: أربع خلايا ثابتة في صف واحد — اليوم، وصلت العيادة، في الكشف، خلصت
-  const strip: Array<{ key: string; label: string; value: number }> = [
-    { key: 'today', label: 'اليوم', value: bookings.length },
-    { key: 'arrived', label: STATUS_LABEL.arrived, value: statusCounts.arrived ?? 0 },
-    { key: 'in_room', label: STATUS_LABEL.in_room, value: statusCounts.in_room ?? 0 },
-    { key: 'done', label: STATUS_LABEL.done, value: statusCounts.done ?? 0 },
+  const strip: Array<{ key: string; label: string; value: number; filter: 'all' | BookingStatus }> = [
+    { key: 'today', label: 'اليوم', value: bookings.length, filter: 'all' },
+    { key: 'arrived', label: STATUS_LABEL.arrived, value: statusCounts.arrived ?? 0, filter: 'arrived' },
+    { key: 'in_room', label: STATUS_LABEL.in_room, value: statusCounts.in_room ?? 0, filter: 'in_room' },
+    { key: 'done', label: STATUS_LABEL.done, value: statusCounts.done ?? 0, filter: 'done' },
   ];
-  const chips: Array<{ key: 'all' | BookingStatus; label: string; count: number }> = [
-    ...COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0)
-      .map((status) => ({ key: status as 'all' | BookingStatus, label: STATUS_LABEL[status], count: statusCounts[status] ?? 0 })),
-  ];
-
   return (
     <div>
       <Header
@@ -103,20 +98,19 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* شريط العدادات: أربع خلايا في صف واحد */}
+        {/* شريط العدادات: أربع خلايا ثابتة في صف واحد، وهي نفسها الفلتر */}
         <div className="ag-stats-row">
           {strip.map((cell) => (
-            <div className="ag-stat" key={cell.key}><b>{ar(cell.value)}</b><span>{cell.label}</span></div>
-          ))}
-        </div>
-
-        <div className="ag-filters">
-          {chips.map((chip) => (
-            <button key={chip.key} className={`ag-f ${filter === chip.key ? 'active' : ''}`} onClick={() => setFilter(chip.key)}>
-              {chip.label}
+            <button
+              key={cell.key}
+              className={`ag-stat ${filter === cell.filter ? 'active' : ''}`}
+              onClick={() => setFilter(cell.filter)}
+            >
+              <b>{ar(cell.value)}</b><span>{cell.label}</span>
             </button>
           ))}
         </div>
+
 
         <div className="sect ag-sect">
           <button className="qic qic-lg" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}>

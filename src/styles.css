@@ -425,7 +425,8 @@ a { color: inherit; text-decoration: none; }
 /* the day's numbers sit in the page body, in the same tiles the header used to carry */
 /* شريط العدادات: صف واحد متساوي الخلايا، ويلتف لصف تاني لو الحالات كتير */
 .ag-stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.ag-stats-row .ag-stat { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 10px 4px; text-align: center; }
+.ag-stats-row .ag-stat { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 10px 4px; text-align: center; font: inherit; cursor: pointer; }
+.ag-stats-row .ag-stat.active { border-color: var(--rose); background: var(--rose-bg); }
 .ag-stats-row .ag-stat b { display: block; font-size: 19px; font-weight: 800; color: var(--rose); line-height: 1.15; }
 .ag-stats-row .ag-stat span { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-stats-body { margin-top: 14px; }
