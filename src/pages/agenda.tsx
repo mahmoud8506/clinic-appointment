@@ -61,12 +61,6 @@ export function TodayPage() {
         backTo="/dashboard"
         link={<button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>}
         actions={<><button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button><HeaderActions /></>}
-        stats={[
-          { value: ar(scoped.length), label: 'كل المواعيد' },
-          { value: ar(arrivedCount), label: 'وصلوا' },
-          { value: ar(waitingCount), label: 'في الانتظار' },
-          ...(canSeeMoney ? [{ value: money(stats.revenue), label: 'إيراد اليوم', small: true }] : []),
-        ]}
       />
 
       <div className="screen fab-space">
@@ -92,11 +86,18 @@ export function TodayPage() {
           })}
         </div>
 
+        {/* أرقام اليوم في الصفحة: الكل ثم كل حالة موجودة، وكلها بتجمع على إجمالي اليوم */}
+        <div className="ag-stats ag-stats-body">
+          <div className="ag-stat"><b>{ar(scoped.length)}</b><span>مواعيد اليوم</span></div>
+          {COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0).map((status) => (
+            <div className="ag-stat" key={status}><b>{ar(statusCounts[status] ?? 0)}</b><span>{STATUS_LABEL[status]}</span></div>
+          ))}
+        </div>
+
         <div className="ag-filters">
           {chips.map((chip) => (
             <button key={chip.key} className={`ag-f ${filter === chip.key ? 'active' : ''}`} onClick={() => setFilter(chip.key)}>
               {chip.label}
-              <b>{ar(chip.count)}</b>
             </button>
           ))}
         </div>
@@ -106,7 +107,7 @@ export function TodayPage() {
             {date === today ? 'حجوزات اليوم' : `حجوزات ${shortDate(date)}`}
             <button className="qic" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}><Icon name="clipboard" size={15} /></button>
           </h2>
-          <span>{ar(shown.length)} في القائمة · اضغط الاسم لفتح الملف</span>
+          <span>اضغط الاسم لفتح الملف</span>
         </div>
 
         <div className="ag-list">
