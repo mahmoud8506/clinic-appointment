@@ -88,16 +88,19 @@ export function SetupPage({ clinic, onDone }: { clinic: Clinic; onDone: () => Pr
   const steps = ['بيانات العيادة', 'ساعات العمل', 'أنواع الزيارة', 'حساب الطبيب'];
 
   return (
-    <div className="screen" style={{ paddingTop: 22 }}>
-      <div className="row-between">
-        <div>
-          <div className="hdr-title">إعداد العيادة</div>
-          <div className="hdr-sub">خطوة {ar(step + 1)} من {ar(steps.length)} · {steps[step]}</div>
+    <div className="screen" style={{ paddingTop: 26 }}>
+      {/* عنوان الخطوة وتحتها سطرها، والمسافة بينهم ثابتة عشان مايتداخلوش على الموبايل */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+          <div className="hdr-title" style={{ color: 'var(--ink)', lineHeight: 1.35, fontSize: 21 }}>إعداد العيادة</div>
+          <div className="hdr-sub" style={{ color: 'var(--muted)', lineHeight: 1.5, fontSize: 12.5 }}>
+            خطوة {ar(step + 1)} من {ar(steps.length)} · {steps[step]}
+          </div>
         </div>
-        <Chip tone="plum">أول تشغيل</Chip>
+        <div style={{ flex: '0 0 auto', paddingTop: 2 }}><Chip tone="plum">أول تشغيل</Chip></div>
       </div>
 
-      <div className="progress" style={{ margin: '14px 0 18px' }}>
+      <div className="progress" style={{ margin: '18px 0 20px' }}>
         {steps.map((label, index) => (
           <i key={label} className={index <= step ? 'on' : ''} />
         ))}

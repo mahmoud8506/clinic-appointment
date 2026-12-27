@@ -295,7 +295,8 @@ export function App() {
   return (
     <ToastProvider>
       <div className="app">
-        {!configured ? (
+        {/* نسخة المريضة مالهاش دعوة بإعداد العيادة: بتفتح على دخول المريضة على طول */}
+        {!configured && !IS_PATIENT_APP ? (
           <SetupPage clinic={clinic} onDone={async () => { await refreshClinic(); navigate('/login'); }} />
         ) : !session || !value ? (
           guestRoute(route) ?? <LoginPage clinic={clinic} onSignedIn={setSession} />
