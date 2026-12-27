@@ -915,6 +915,39 @@ async function once(patientId: number, bookingId: number, kind: string, title: s
   return [{ id: Number(idRows[0]?.id ?? 0), kind, title, body }];
 }
 
+/**
+ * تنظيف الحجوزات المكررة: المريضة ليها حجز واحد في اليوم. لو البيانات القديمة
+ * فيها أكتر من حجز في نفس اليوم (وهما لسه قيد التنفيذ أو محجوزين)، بيفضل
+ * الأخير في الوقت والباقي بيتشال — واللي اتشال بيتكتب في سجل التغييرات.
+ */
+export async function dedupeSameDayBookings(): Promise<Array<{ patient: string; date: string; kept: string; removed: string[] }>> {
+  const rows = await q<{ id: number; patient_id: number; date: string; time: string; status: string; ref: string; patient_name: string }>(`
+    SELECT b.id, b.patient_id, b.date, b.time, b.status, b.ref, p.name AS patient_name
+    FROM bookings b JOIN patients p ON p.id = b.patient_id
+    WHERE b.status IN ('pending', 'booked')
+    ORDER BY b.patient_id, b.date, b.time`);
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = `${row.patient_id}|${row.date}`;
+    const list = groups.get(key) ?? [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  const cleaned: Array<{ patient: string; date: string; kept: string; removed: string[] }> = [];
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const keep = list[list.length - 1];
+    const drop = list.slice(0, -1);
+    for (const row of drop) {
+      await run('DELETE FROM bookings WHERE id = ?', [row.id]);
+      await auditRepo.add('system', 'حذف حجز مكرر', 'booking', String(row.id),
+        `${row.ref} · ${row.patient_name} · ${row.date} ${row.time} — مريضة واحدة بحجز واحد في اليوم`);
+    }
+    cleaned.push({ patient: keep.patient_name, date: keep.date, kept: `${keep.time} ${keep.ref}`, removed: drop.map((row) => `${row.time} ${row.ref}`) });
+  }
+  return cleaned;
+}
+
 export const slotsRepo = {
   /** Slots for a day, from the working hours, with capacity and who booked them. */
   async forDate(date: string, visitTypeId: number) {

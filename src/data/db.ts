@@ -1,4 +1,5 @@
 import { MIGRATIONS, SCHEMA_VERSION } from './schema';
+import { dedupeSameDayBookings } from './repo';
 import type { SqlDriver } from './driver';
 import { SqlJsDriver } from './driver-sqljs';
 import { TursoDriver } from './driver-turso';
@@ -51,6 +52,8 @@ async function prepare(target: SqlDriver): Promise<void> {
   await ensureWorkHours(target);
   await defaultSlotCapacity(target);
   await backfillQueueOrder(target);
+  // مريضة واحدة بحجز واحد في اليوم — تنظيف أي تكرار قديم في البيانات
+  await dedupeSameDayBookings().catch(() => undefined);
 }
 
 export function getDriver(): SqlDriver {
