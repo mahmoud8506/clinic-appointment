@@ -354,6 +354,7 @@ function TemplateEditor({ label, when, value, onChange }: { label: string; when:
 function DoorCode({ clinic }: { clinic: Clinic }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const toast = useToast();
+
   const bookingUrl = `${location.origin}${location.pathname}#/guest`;
 
   async function download() {
@@ -403,7 +404,7 @@ function DoorCode({ clinic }: { clinic: Clinic }) {
       ctx.fillText('امسحي الكود بالموبايل واحجزي موعدك', W / 2, 1240);
       ctx.fillStyle = '#9b8a92';
       ctx.font = '400 34px "Cairo", "Tajawal", system-ui, sans-serif';
-      if (clinic.address) ctx.fillText(clinic.address, W / 2, 1320);
+      if (clinic.address) ctx.fillText(clinic.address, W / 2, 1330);
       if (clinic.lat !== null && clinic.lat !== undefined && clinic.lng !== null && clinic.lng !== undefined) {
         ctx.fillText(`${clinic.lat}, ${clinic.lng}`, W / 2, 1370);
       }
@@ -418,11 +419,11 @@ function DoorCode({ clinic }: { clinic: Clinic }) {
       <div style={{ border: '1px solid var(--line)', borderRadius: 20, padding: 8 }}>
         <QrImage text={bookingUrl} size={220} />
       </div>
+
       {clinic.address ? <div className="center small">{clinic.address}</div> : null}
       {clinic.lat !== null && clinic.lat !== undefined && clinic.lng !== null && clinic.lng !== undefined ? (
         <div className="center muted tiny" dir="ltr">{clinic.lat}, {clinic.lng}</div>
       ) : null}
-      <div className="muted tiny center" dir="ltr">{bookingUrl}</div>
       <Button block onClick={download}>تنزيل كود للطباعة</Button>
       <canvas ref={canvasRef} style={{ display: 'none' }} />
     </div>
