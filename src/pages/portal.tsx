@@ -131,26 +131,6 @@ export function PortalPage() {
           {rows.length === 0 ? <Card className="center muted">لا توجد مواعيد بعد</Card> : null}
         </div>
 
-        {/* الكارت للحجز الحالي بس — لما الزيارة تخلص بيختفي من صفحتها */}
-        {next ? (
-          <>
-            <SectionTitle>كارت الحجز</SectionTitle>
-            <Card>
-              {patient ? <PatientCardView
-                clinic={clinic}
-                patient={patient}
-                next={{
-                  visit_name: next.visit_name,
-                  date: next.date,
-                  time: next.time,
-                  ref: next.ref,
-                  status: STATUS_LABEL[next.status],
-                }}
-              /> : null}
-            </Card>
-          </>
-        ) : null}
-
         <div style={{ marginTop: 16 }}>
           <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>
         </div>
@@ -197,7 +177,7 @@ export function PortalPage() {
 }
 
 /** تأجيل الموعد: نفس رقم الحجز، يوم ووقت جديدين من المواعيد المتاحة. */
-function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => Promise<void> }) {
+export function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => Promise<void> }) {
   const [days, setDays] = useState<Array<{ date: string; free: number; total: number }>>([]);
   const [date, setDate] = useState('');
   const [slots, setSlots] = useState<Array<{ time: string; full: boolean }>>([]);

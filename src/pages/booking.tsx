@@ -7,7 +7,8 @@ import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToas
 import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
-import { PatientCardView } from '../ui/patient-card';
+import { PatientCardView, buildCardCanvas, downloadCard } from '../ui/patient-card';
+import { MoveBooking } from './portal';
 import { ar, addDays, clock12, longDate, money, parseISO, shortDate, toLatin, todayISO } from '../lib/format';
 import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
@@ -343,6 +344,8 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -390,6 +393,47 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
             />
           </Card>
         ) : null}
+
+        {/* تحت الكارت: تنزيل، تغيير الموعد، حذف — على صفحة الزيارة */}
+        {clinic && patient ? (
+          <div className="stack" style={{ marginTop: 12 }}>
+            <Button variant="ghost" block onClick={async () => {
+              try {
+                const canvas = await buildCardCanvas(clinic, patient, {
+                  visit_name: booking.visit_name,
+                  date: booking.date,
+                  time: booking.time,
+                  ref: booking.ref,
+                  status: STATUS_LABEL[booking.status],
+                });
+                await downloadCard(canvas, patient);
+                toast('تم تنزيل الكارت');
+              } catch (err) {
+                toast((err as Error).message);
+              }
+            }}><Icon name="download" size={16} />تنزيل الكارت</Button>
+            <Button variant="ghost" block onClick={() => setMoveOpen(true)}>تغيير الموعد</Button>
+            <Button variant="ghost" block onClick={() => setDeleteOpen(true)}><Icon name="trash" size={16} />حذف الموعد</Button>
+          </div>
+        ) : null}
+
+        <Sheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="حذف الموعد">
+          <div className="stack">
+            <div className="muted small">{`${booking.visit_name} · ${longDate(booking.date)} · ${clock12(booking.time)} · ${booking.ref}`}</div>
+            <div className="notice"><Icon name="alert" size={16} />الحذف بيلغي الحجز ويفضّي الوقت لحد تاني.</div>
+            <Button block onClick={async () => {
+              await bookingsRepo.cancel(booking.id);
+              setDeleteOpen(false);
+              toast('تم حذف الموعد');
+              await load();
+            }}>احذفي الموعد</Button>
+            <Button variant="ghost" block onClick={() => setDeleteOpen(false)}>رجوع</Button>
+          </div>
+        </Sheet>
+
+        <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تغيير الموعد">
+          <MoveBooking booking={booking} onDone={async () => { setMoveOpen(false); await load(); }} />
+        </Sheet>
 
         {canMoney ? (
           <Card>
