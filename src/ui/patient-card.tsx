@@ -1,4 +1,7 @@
 import { openWhatsApp } from '../lib/whatsapp-open';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { useEffect, useState } from 'react';
 import type { Clinic, Patient } from '../data/types';
 import { ar, clock12, longDate } from '../lib/format';
@@ -228,6 +231,16 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Blob → base64 خالص، اللي محتاجه Filesystem.writeFile. */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(new Error('تعذر قراءة الصورة'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('تعذر تجهيز الصورة'))), 'image/png');
@@ -254,7 +267,22 @@ export async function downloadCard(canvas: HTMLCanvasElement, patient: Patient):
  */
 export async function shareCard(canvas: HTMLCanvasElement, patient: Patient, caption: string, phone: string): Promise<'shared' | 'saved'> {
   const blob = await canvasBlob(canvas);
-  const file = new File([blob], `كارت-${patient.file_no}.png`, { type: 'image/png' });
+  const name = `كارت-${patient.file_no}.png`;
+
+  // على الأندرويد: الصورة بتتحفظ في الكاش وبتتبعت من شيت المشاركة نفسه،
+  // فالرسالة توصل بصورتها — لينك wa.me مش بيشيل صورة.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const data = await blobToBase64(blob);
+      const saved = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
+      await Share.share({ title: name, text: caption, files: [saved.uri], dialogTitle: 'إرسال كارت المريضة' });
+      return 'shared';
+    } catch {
+      /* لو الشيت اتقفل أو حصل خطأ: بنكمل بطريقة الويب */
+    }
+  }
+
+  const file = new File([blob], name, { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {
