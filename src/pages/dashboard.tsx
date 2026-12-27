@@ -42,15 +42,11 @@ export function DashboardPage() {
   return (
     <div>
       <Header
-        title="إدارة العيادة"
+        title={`أهلاً دكتور ${firstName}`}
         subtitle={`${longDate(today)}${clinic.name ? ` · ${clinic.name}` : ''}`}
         actions={<HeaderActions />}
       />
       <div className="screen">
-        <div style={{ padding: '4px 2px 12px' }}>
-          <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
-        </div>
-
         <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
         <div className="ag-stats4">
           {cells.map((cell) => (

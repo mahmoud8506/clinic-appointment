@@ -19,18 +19,21 @@ export function Header({
   return (
     <div className="hdr ag-hero">
       <div className="ag-hero-top">
-        <div className="row" style={{ gap: 6 }}>
+        {/* العنوان فوق على طول، والتاريخ تحته، والأيقونات على نفس السطر */}
+        <div className="ag-head-text">
+          <h1 className="ag-title">{title}</h1>
+          {subtitle ? <div className="ag-sub">{subtitle}</div> : null}
+        </div>
+        <div className="ag-head-side">
           {onBack ? (
             <button className="ag-ic" onClick={() => (backTo ? (location.hash = backTo) : history.back())} aria-label="رجوع">
               <Icon name="back" size={18} />
             </button>
           ) : null}
           {link}
+          {actions}
         </div>
-        {actions ? <div className="hdr-actions">{actions}</div> : null}
       </div>
-      <h1 className="ag-title">{title}</h1>
-      {subtitle ? <div className="ag-sub">{subtitle}</div> : null}
       {stats && stats.length ? (
         <div className="ag-stats">
           {stats.map((item) => {

@@ -493,7 +493,7 @@ export function QueuePage() {
                     onPointerDown={(event) => startDrag(event, row.id)}
                     onClick={(event) => event.stopPropagation()}
                   >
-                    <Icon name="menu" size={18} />
+                    <Icon name="grip" size={20} />
                   </button>
                   <span style={{
                     minWidth: 54, height: 40, borderRadius: 14, display: 'grid', placeItems: 'center', fontWeight: 800,
