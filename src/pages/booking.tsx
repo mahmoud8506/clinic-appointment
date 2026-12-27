@@ -114,6 +114,22 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
     }
   }
 
+  /**
+   * بعد أي رفض (زي «الموعد اكتمل» من نافذة تانية) بنقرأ اليوم من جديد:
+   * الموعد اللي اتاخد يختفي من الشبكة والعدد يتصلح قدام الموظفة.
+   */
+  async function refreshSlots() {
+    if (!date || !typeId) return;
+    const result = await slotsRepo.forDate(date, typeId);
+    setOpen(result.open);
+    setSlots(result.slots);
+    setTime((current) => (result.slots.some((slot) => slot.time === current && !slot.full)
+      ? current
+      : (result.slots.find((slot) => !slot.full)?.time ?? '')));
+    setDays(await slotsRepo.upcomingDays(14, typeId));
+    setDayCounts(await bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)));
+  }
+
   async function confirm() {
     setError('');
     setBusy(true);
@@ -144,6 +160,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
       navigate(guest ? `/pass/${bookingId}?guest=1` : `/pass/${bookingId}`);
     } catch (err) {
       setError((err as Error).message);
+      await refreshSlots();
     } finally {
       setBusy(false);
     }
