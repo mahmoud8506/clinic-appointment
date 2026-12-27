@@ -47,8 +47,8 @@ export function DashboardPage() {
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
         </div>
 
-        {/* الأربعة اللي طلبها، وتحتها شرايب لباقي الحالات الموجودة */}
-        <div className="grid2" style={{ marginBottom: 8 }}>
+        {/* أربعة كروت في صف واحد: مواعيد اليوم، وصلوا العيادة، خلصت، قيد التنفيذ */}
+        <div className="ag-stats4">
           <button className="stat" onClick={() => navigate('/today')}>
             <div className="stat-value">{ar(stats.all)}</div>
             <div className="stat-label">مواعيد اليوم</div>
@@ -57,27 +57,15 @@ export function DashboardPage() {
             <div className="stat-value">{ar(stats.arrived)}</div>
             <div className="stat-label">وصلوا العيادة</div>
           </button>
-          <button className="stat" onClick={() => navigate('/today?only=waiting')}>
-            <div className="stat-value">{ar(stats.waiting)}</div>
-            <div className="stat-label">في الانتظار</div>
+          <button className="stat" onClick={() => navigate('/today')}>
+            <div className="stat-value">{ar(stats.byStatus.done ?? 0)}</div>
+            <div className="stat-label">خلصت</div>
           </button>
           <button className="stat" onClick={() => navigate('/today')}>
             <div className="stat-value">{ar(stats.byStatus.pending ?? 0)}</div>
             <div className="stat-label">قيد التنفيذ</div>
           </button>
         </div>
-
-        {statusCards.filter(({ status }) => !['pending', 'arrived', 'in_room'].includes(status)).length ? (
-          <div className="wrap" style={{ justifyContent: 'flex-start', marginBottom: 6 }}>
-            {statusCards
-              .filter(({ status }) => !['pending', 'arrived', 'in_room'].includes(status))
-              .map(({ status, count }) => (
-                <button key={status} className="chip chip-plum tiny" onClick={() => navigate('/today')}>
-                  {STATUS_LABEL[status as BookingStatus]} {ar(count)}
-                </button>
-              ))}
-          </div>
-        ) : null}
 
         <SectionTitle>اختصارات</SectionTitle>
         <div className="grid2" style={{ gap: 8, gridTemplateColumns: `repeat(${Math.min(2, shortcutCols)}, 1fr)` }}>
