@@ -702,3 +702,9 @@ body { background: var(--rose); }
   display: grid; place-items: center; color: var(--muted); background: var(--grey-bg);
   touch-action: none;
 }
+
+/* الشرايط اللي بتتسحب أفقياً بتوقف على حدود الخلية، مش نصها */
+.ag-stats-row.five { scroll-snap-type: x proximity; }
+.ag-stats-row.five .ag-stat { scroll-snap-align: start; }
+.ag-days { scroll-snap-type: x proximity; }
+.ag-day { scroll-snap-align: start; }
