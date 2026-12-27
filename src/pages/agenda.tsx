@@ -48,7 +48,6 @@ export function TodayPage() {
   const statusCounts: Partial<Record<BookingStatus, number>> = {};
   for (const booking of scoped) statusCounts[booking.status] = (statusCounts[booking.status] ?? 0) + 1;
   const chips: Array<{ key: 'all' | BookingStatus; label: string; count: number }> = [
-    { key: 'all', label: 'الكل', count: scoped.length },
     ...COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0)
       .map((status) => ({ key: status as 'all' | BookingStatus, label: STATUS_LABEL[status], count: statusCounts[status] ?? 0 })),
   ];
@@ -61,10 +60,14 @@ export function TodayPage() {
         onBack
         backTo="/dashboard"
         link={<button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>}
-        actions={<><button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button><HeaderActions /></>}
+        actions={<>
+          <button className="icon-btn plain" onClick={() => navigate('/scan')} aria-label="مسح الكارت"><Icon name="qr" size={18} /></button>
+          <button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button>
+          <HeaderActions />
+        </>}
       />
 
-      <div className="screen fab-space">
+      <div className="screen">
         <div className="ag-month">
           <button className="ag-arrow" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي"><Icon name="back" size={16} /></button>
           <button className="btn-plain bold" onClick={() => setMonthOpen(true)}>
@@ -189,13 +192,7 @@ export function TodayPage() {
         ) : null}
       </div>
 
-      <button className="fab fab-scan" onClick={() => navigate('/scan')}>
-        <Icon name="qr" size={18} /> مسح الكارت
-      </button>
-      <button className="fab" onClick={() => navigate('/booking')}>
-        <Icon name="plus" size={18} /> حجز موعد
-      </button>
-    </div>
+</div>
   );
 }
 
