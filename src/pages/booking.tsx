@@ -394,26 +394,13 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
           </Card>
         ) : null}
 
-        {/* تحت الكارت: تنزيل، تغيير الموعد، حذف — على صفحة الزيارة */}
+        {/* تحت الكارت: تغيير الموعد وحذفه — التنزيل والواتساب في صف الكارت نفسه */}
         {clinic && patient ? (
-          <div className="stack" style={{ marginTop: 12 }}>
-            <Button variant="ghost" block onClick={async () => {
-              try {
-                const canvas = await buildCardCanvas(clinic, patient, {
-                  visit_name: booking.visit_name,
-                  date: booking.date,
-                  time: booking.time,
-                  ref: booking.ref,
-                  status: STATUS_LABEL[booking.status],
-                });
-                await downloadCard(canvas, patient);
-                toast('تم تنزيل الكارت');
-              } catch (err) {
-                toast((err as Error).message);
-              }
-            }}><Icon name="download" size={16} />تنزيل الكارت</Button>
-            <Button variant="ghost" block onClick={() => setMoveOpen(true)}>تغيير الموعد</Button>
-            <Button variant="ghost" block onClick={() => setDeleteOpen(true)}><Icon name="trash" size={16} />حذف الموعد</Button>
+          <div className="row" style={{ gap: 8, marginTop: 12 }}>
+            <Button variant="ghost" block className="btn-sm" onClick={() => setMoveOpen(true)}>تغيير الموعد</Button>
+            <Button variant="ghost" block className="btn-sm" onClick={() => setDeleteOpen(true)}>
+              <Icon name="trash" size={16} />حذف الموعد
+            </Button>
           </div>
         ) : null}
 
@@ -461,7 +448,8 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
           </div>
         ) : null}
 
-        {canEditPrices && booking.status !== 'done' ? (
+        {/* تعديل نوع الزيارة والبنود للعيادة بس — مش على صفحة المريضة */}
+        {canEditPrices && !guest && session?.role !== 'patient' && booking.status !== 'done' ? (
           <div style={{ marginTop: 12 }}>
             <Button variant="ghost" block onClick={() => setEditorOpen(true)}>
               <Icon name="edit" size={16} />تعديل نوع الزيارة أو إضافة بند
