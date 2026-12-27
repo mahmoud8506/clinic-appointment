@@ -5,7 +5,7 @@ import { addDays, isoOf, parseISO, stamp, todayISO } from '../lib/format';
 /** Starter rows for a brand new install: nothing clinic-specific, all editable in Settings. */
 export async function seedDefaults(db: SqlDriver): Promise<void> {
   await db.run(`INSERT INTO clinic (id, name, doctor_name, doctor_title, specialty, phone, address, exam_minutes, slot_capacity, whatsapp_template)
-    VALUES (1, '', '', 'د.', '', '', '', 20, 2, 'أهلاً {الاسم}، تم تأكيد حجزك يوم {اليوم} الساعة {الوقت}. رقم الحجز {الرقم}.')`);
+    VALUES (1, '', '', 'د.', '' , '', '', 20, 1, 'أهلاً {الاسم}، تم تأكيد حجزك يوم {اليوم} الساعة {الوقت}. رقم الحجز {الرقم}.')`);
   const week: Array<[number, number, string | null, string | null, string | null, string | null]> = [
     [0, 1, '10:00', '14:00', '17:00', '21:00'],
     [1, 1, '10:00', '14:00', '17:00', '21:00'],
@@ -44,7 +44,7 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
     '0100 555 1234',
     'شارع الجمهورية، المنصورة',
     20,
-    2,
+    1,
     'أهلاً {الاسم}، تم تأكيد حجزك في عيادة د. محمد عبد الحافظ يوم {اليوم} الساعة {الوقت}. رقم الحجز {الرقم}. امسحي الكارت عند الاستقبال.',
   ]);
 

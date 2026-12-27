@@ -43,8 +43,17 @@ export const clinicRepo = {
   async update(patch: Partial<Clinic>): Promise<void> {
     const keys = Object.keys(patch).filter((k) => k !== 'id');
     if (!keys.length) return;
+    const before = await clinicRepo.get();
     const sql = `UPDATE clinic SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = 1`;
     await run(sql, keys.map((k) => (patch as Record<string, SqlValue>)[k]));
+    // «مدة الكشف» هي مدة الموعد الافتراضية: أي نوع زيارة لسه على المدة القديمة بيتبعها
+    if (patch.exam_minutes !== undefined) {
+      const oldMinutes = Number(before?.exam_minutes ?? 0);
+      const nextMinutes = Number(patch.exam_minutes);
+      if (oldMinutes && nextMinutes && oldMinutes !== nextMinutes) {
+        await run('UPDATE visit_types SET minutes = ? WHERE minutes = ?', [nextMinutes, oldMinutes]);
+      }
+    }
   },
 };
 
@@ -443,7 +452,10 @@ export const bookingsRepo = {
     await auditRepo.add('system', 'إنهاء زيارة', 'booking', String(id), `${booking.patient_name} · ${total}`);
   },
   /** Move a booking to another day/time. The reference and the identity stay. */
-  async reschedule(id: number, date: string, time: string, actor = 'staff'): Promise<void> {
+  async reschedule(
+    id: number, date: string, time: string, actor = 'staff',
+    extra: { visit_type_id?: number; notes?: string } = {},
+  ): Promise<void> {
     const booking = await bookingsRepo.get(id);
     if (!booking) throw new Error('الحجز غير موجود');
     const capacity = (await clinicRepo.get()).slot_capacity;
@@ -451,9 +463,23 @@ export const bookingsRepo = {
       "SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND time = ? AND status != 'cancelled' AND id != ?",
       [date, time, id]);
     if (Number(taken[0]?.n ?? 0) >= capacity) throw new Error('هذا الموعد اكتمل، اختر وقتاً آخر');
-    await run('UPDATE bookings SET date = ?, time = ? WHERE id = ?', [date, time, id]);
+    if (date === todayISO() && minutesOf(time) <= minutesOf(nowClock())) {
+      throw new Error('الوقت ده عدّى — اختر وقتاً بعده');
+    }
+    const typeId = extra.visit_type_id ?? Number(booking.visit_type_id);
+    const vt = await visitTypesRepo.get(typeId);
+    await run('UPDATE bookings SET date = ?, time = ?, visit_type_id = ?, price = ?, notes = ? WHERE id = ?',
+      [date, time, typeId, vt?.price ?? booking.price ?? null, extra.notes ?? booking.notes ?? '', id]);
     await auditRepo.add(actor, 'تأجيل الموعد', 'booking', String(id),
       `${booking.patient_name} · ${booking.date} ${booking.time} ← ${date} ${time}`);
+  },
+  /** حذف موعد: الصف بيتشال والوقت بيتفضى، والزيارة لو موجودة بتفضل في ملف المريضة. */
+  async remove(id: number, actor = 'staff'): Promise<void> {
+    const booking = await bookingsRepo.get(id);
+    if (!booking) throw new Error('الحجز غير موجود');
+    await auditRepo.add(actor, 'حذف موعد', 'booking', String(id),
+      `${booking.ref} · ${booking.patient_name} · ${booking.date} ${booking.time}`);
+    await run('DELETE FROM bookings WHERE id = ?', [id]);
   },
   /** Bookings still «قيد التنفيذ» an hour after they were made. */
   async stalePending(minutes = 60): Promise<BookingRow[]> {
@@ -738,8 +764,9 @@ export const slotsRepo = {
     const dow = parseISO(date).getDay();
     const hours = await hoursRepo.get(dow);
     if (!hours || !hours.is_open) return { open: false, slots: [] as { time: string; booked: number; capacity: number; full: boolean }[] };
-    // مدة الزيارة بتيجي من «مدة الكشف» في الإعدادات — هي اللي بتحدد تقطيع الشبكة
-    const step = Math.max(5, Number(clinic.exam_minutes) || 20);
+    // مدة الزيارة هي اللي بتحدد تقطيع الشبكة، والافتراضي بتاع العيادة لو النوع ملهوش مدة
+    const vt = await visitTypesRepo.get(visitTypeId);
+    const step = Math.max(5, Number(vt?.minutes) || Number(clinic.exam_minutes) || 20);
     const capacity = clinic.slot_capacity;
     const periods: Array<[string, string]> = [];
     // الفترة بتتحسب بس لو طرفيها موجودين والنهاية بعد البداية

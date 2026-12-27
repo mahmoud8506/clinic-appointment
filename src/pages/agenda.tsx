@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, statsRepo } from '../data/repo';
+import { bookingsRepo, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
-import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
+import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
 import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
-  const { canSeeMoney, clinic, session } = useApp();
+  const { can, canSeeMoney, clinic, session } = useApp();
   const only = new URLSearchParams(location.hash.split('?')[1] ?? '').get('only');
   const [filter, setFilter] = useState<'all' | 'soon' | BookingStatus>(
     only === 'arrived' || only === 'waiting' ? 'arrived'
@@ -25,6 +25,18 @@ export function TodayPage() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [monthOpen, setMonthOpen] = useState(false);
+  // تعديل/حذف موعد: قائمة إجراءات على الكارت، ونموذج تعديل، وتأكيد حذف
+  const [actions, setActions] = useState<BookingRow | null>(null);
+  const [edit, setEdit] = useState<BookingRow | null>(null);
+  const [askDelete, setAskDelete] = useState<BookingRow | null>(null);
+  const [types, setTypes] = useState<Array<{ id: number; name: string; minutes: number }>>([]);
+  const [editType, setEditType] = useState(0);
+  const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editSlots, setEditSlots] = useState<Array<{ time: string; booked: number; capacity: number; full: boolean }>>([]);
+  const [saving, setSaving] = useState(false);
+  const canEdit = can('today', 'edit');
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -37,6 +49,57 @@ export function TodayPage() {
   useEffect(() => {
     bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)).then(setCounts);
   }, [weekStart, bookings.length]);
+
+  useEffect(() => {
+    visitTypesRepo.list().then((rows) => setTypes(rows.map((row) => ({ id: row.id, name: row.name, minutes: row.minutes }))));
+  }, []);
+
+  useEffect(() => {
+    if (!edit) return;
+    slotsRepo.forDate(editDate, editType).then((result) => {
+      setEditSlots(result.slots);
+      if (!result.slots.some((slot) => slot.time === editTime)) setEditTime(result.slots.find((slot) => !slot.full)?.time ?? '');
+    });
+  }, [edit, editDate, editType]);
+
+  function openEdit(booking: BookingRow) {
+    setActions(null);
+    setEdit(booking);
+    setEditType(Number(booking.visit_type_id));
+    setEditDate(booking.date);
+    setEditTime(booking.time);
+    setEditNotes(booking.notes ?? '');
+  }
+
+  async function saveEdit() {
+    if (!edit) return;
+    setSaving(true);
+    try {
+      await bookingsRepo.reschedule(edit.id, editDate, editTime, 'staff', { visit_type_id: editType, notes: editNotes });
+      toast('تم تعديل الموعد');
+      setEdit(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!askDelete) return;
+    setSaving(true);
+    try {
+      await bookingsRepo.remove(askDelete.id, 'staff');
+      toast('تم حذف الموعد');
+      setAskDelete(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
@@ -135,14 +198,14 @@ export function TodayPage() {
                   <b>{clock12(booking.time)}</b>
                   {booking.queue_no ? <span className="ag-q">دور {ar(booking.queue_no)}</span> : null}
                 </div>
-                <div className="ag-body">
+                <button className="ag-body" onClick={() => setActions(booking)}>
                   <div className="ag-name">{booking.patient_name}</div>
                   <div className="ag-type">{booking.visit_name}</div>
                   <div className="ag-tags">
                     <StatusChip status={booking.status} />
                     <RefBadge value={booking.ref} />
                   </div>
-                </div>
+                </button>
                 {arrived ? null : (
                   <button className="ag-arrive" onClick={() => arrive(booking.id)}>حضور</button>
                 )}
@@ -166,6 +229,51 @@ export function TodayPage() {
             </Card>
           ) : null}
         </div>
+
+        <Sheet open={Boolean(actions)} onClose={() => setActions(null)} title={actions ? `الحجز ${actions.ref}` : ''}>
+          <div className="stack">
+            <div className="muted small">{actions?.patient_name} · {actions?.visit_name}</div>
+            <Button variant="ghost" block onClick={() => { if (actions) { navigate(`/patient/${actions.patient_id}`); setActions(null); } }}>فتح ملف المريضة</Button>
+            {canEdit ? <Button block onClick={() => actions && openEdit(actions)}>تعديل الموعد</Button> : null}
+            {canEdit ? <Button variant="ghost" block onClick={() => { if (actions) { setAskDelete(actions); setActions(null); } }}>حذف الموعد</Button> : null}
+          </div>
+        </Sheet>
+
+        <Sheet open={Boolean(edit)} onClose={() => setEdit(null)} title="تعديل الموعد">
+          <div className="stack">
+            <div className="muted small">{edit?.patient_name}</div>
+            <div>
+              <div className="muted small" style={{ marginBottom: 6 }}>نوع الزيارة</div>
+              <div className="wrap" style={{ justifyContent: 'flex-start' }}>
+                {types.map((type) => (
+                  <button key={type.id} className={`slot ${editType === type.id ? 'active' : ''}`} onClick={() => setEditType(type.id)}>{type.name}</button>
+                ))}
+              </div>
+            </div>
+            <Field label="اليوم" value={editDate} onChange={setEditDate} type="date" />
+            <div>
+              <div className="muted small" style={{ marginBottom: 6 }}>الوقت</div>
+              <div className="wrap" style={{ justifyContent: 'flex-start' }}>
+                {editSlots.filter((slot) => !slot.full || slot.time === editTime).map((slot) => (
+                  <button key={slot.time} className={`slot ${editTime === slot.time ? 'active' : ''}`} onClick={() => setEditTime(slot.time)}>{clock12(slot.time)}</button>
+                ))}
+              </div>
+            </div>
+            <Field label="ملاحظات (اختياري)" value={editNotes} onChange={setEditNotes} placeholder="مثال: أول زيارة" />
+            <Button block onClick={saveEdit} disabled={saving || !editTime}>{saving ? 'جارٍ الحفظ…' : 'حفظ التعديل'}</Button>
+          </div>
+        </Sheet>
+
+        <Sheet open={Boolean(askDelete)} onClose={() => setAskDelete(null)} title="حذف الموعد">
+          <div className="stack">
+            <div className="muted small">
+              {askDelete ? `${askDelete.patient_name} · ${askDelete.date} ${clock12(askDelete.time)} · ${askDelete.ref}` : ''}
+            </div>
+            <div className="notice"><Icon name="alert" size={16} />الحذف بيشيل الموعد ويفضّي الوقت. الزيارة لو اتسجلت بتفضل في ملف المريضة.</div>
+            <Button block onClick={confirmDelete} disabled={saving}>{saving ? 'جارٍ الحذف…' : 'احذف الموعد'}</Button>
+            <Button variant="ghost" block onClick={() => setAskDelete(null)}>رجوع</Button>
+          </div>
+        </Sheet>
 
         <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
           <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />

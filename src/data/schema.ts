@@ -22,7 +22,7 @@ export const MIGRATIONS: Record<number, string[]> = {
        phone TEXT NOT NULL,
        address TEXT NOT NULL,
        exam_minutes INTEGER NOT NULL DEFAULT 20,
-       slot_capacity INTEGER NOT NULL DEFAULT 2,
+       slot_capacity INTEGER NOT NULL DEFAULT 1,
        whatsapp_template TEXT NOT NULL DEFAULT ''
      )`,
     `CREATE TABLE work_hours (

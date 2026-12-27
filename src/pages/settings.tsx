@@ -127,7 +127,7 @@ export function HoursPage() {
           <div className="row-between">
             <div>
               <div className="bold">مدة الكشف</div>
-              <div className="muted small">المدة الافتراضية للمواعيد</div>
+              <div className="muted small">مدة الموعد — هي اللي بتقسّم أوقات الحجز، وبتتطبق على كل نوع زيارة لسه ملوش مدة خاصة</div>
             </div>
             <Stepper value={exam} onChange={setExam} min={5} max={120} suffix="دقيقة" />
           </div>

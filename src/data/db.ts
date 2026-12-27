@@ -32,6 +32,7 @@ export async function openDatabase(): Promise<SqlDriver> {
   await normalizeLegacyStatuses(driver);
   await repairReversedPeriods(driver);
   await ensureWorkHours(driver);
+  await defaultSlotCapacity(driver);
 
   return driver;
 }
@@ -92,6 +93,14 @@ async function dropStarterTypes(driver: SqlDriver): Promise<void> {
  * the shape the doctor specified: a letter for the two-hour clinic block, the day
  * of the month, then a counter inside that block (A-27-1, A-27-2, B-27-1).
  */
+/** سعة الموعد الافتراضية بقت 1: أي عيادة لسه على القديم (2) بترجع لواحد مرة واحدة. */
+async function defaultSlotCapacity(driver: SqlDriver): Promise<void> {
+  const done = await driver.query<{ value: number }>("SELECT value FROM counters WHERE name = 'slot_capacity_default'");
+  if (done.length) return;
+  await driver.run('UPDATE clinic SET slot_capacity = 1 WHERE slot_capacity = 2');
+  await driver.run("INSERT OR REPLACE INTO counters (name, value) VALUES ('slot_capacity_default', 1)");
+}
+
 /** كل يوم لازم يكون له صف في work_hours، وإلا التعديل بيضيع من غير ما يشتكي. */
 async function ensureWorkHours(driver: SqlDriver): Promise<void> {
   for (let dow = 0; dow <= 6; dow += 1) {
