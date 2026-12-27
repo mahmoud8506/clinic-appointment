@@ -130,7 +130,9 @@ export function TodayPage() {
           <button className="qic qic-lg" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}>
             <Icon name="clipboard" size={18} />
           </button>
-          <span>السهم بيفتح ملف المريضة</span>
+          <button className="qic qic-lg" aria-label="حجز موعد جديد" title="حجز موعد جديد" onClick={() => navigate('/booking')}>
+            <Icon name="plus" size={18} />
+          </button>
         </div>
 
         <div className="ag-list">
@@ -158,11 +160,9 @@ export function TodayPage() {
                 <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
                   <Icon name="back" size={16} />
                 </button>
-                </div>
-                <div className="ag-foot">
-                  <button className="ag-scan" onClick={() => navigate('/scan')}>
-                    <Icon name="qr" size={13} /> مسح الكود
-                  </button>
+                <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
+                  <Icon name="qr" size={14} />
+                </button>
                 </div>
               </div>
             );
