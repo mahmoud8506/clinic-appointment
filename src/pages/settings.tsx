@@ -173,12 +173,26 @@ export function ClinicInfoPage() {
             <div className="grow"><Field label="اسم الطبيب" value={form.doctor_name} onChange={(value) => set({ doctor_name: value })} /></div>
           </div>
           <Field label="التخصص" value={form.specialty} onChange={(value) => set({ specialty: value })} />
+          <div>
+            <div className="muted tiny" style={{ marginBottom: 6 }}>التخصص في شاشة الدخول</div>
+            <div className="row" style={{ gap: 8 }}>
+              <button
+                className={`slot ${Number(form.specialty_lines ?? 1) === 1 ? 'active' : ''}`}
+                onClick={() => set({ specialty_lines: 1 })}
+              >سطر واحد</button>
+              <button
+                className={`slot ${Number(form.specialty_lines ?? 1) === 2 ? 'active' : ''}`}
+                onClick={() => set({ specialty_lines: 2 })}
+              >سطرين</button>
+            </div>
+          </div>
           <Field label="تليفون العيادة" value={form.phone} onChange={(value) => set({ phone: value })} inputMode="tel" />
           <Field label="العنوان" value={form.address} onChange={(value) => set({ address: value })} />
           <Button block onClick={async () => {
             await clinicRepo.update({
               name: form.name, doctor_name: form.doctor_name, doctor_title: form.doctor_title,
-              specialty: form.specialty, phone: form.phone, address: form.address, logo: form.logo,
+              specialty: form.specialty, specialty_lines: Number(form.specialty_lines ?? 1),
+              phone: form.phone, address: form.address, logo: form.logo,
             });
             await refreshClinic();
             toast('تم حفظ بيانات العيادة');

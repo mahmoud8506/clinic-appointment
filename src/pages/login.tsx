@@ -21,6 +21,17 @@ export function ClinicLogo({ clinic, size = 74 }: { clinic: Clinic; size?: numbe
   );
 }
 
+/** التخصص زي ما الدكتور ظبطه: سطر واحد، أو سطرين بنفس الكلام. */
+export function specialtyLines(text: string, lines: number | null | undefined): string {
+  const clean = text.trim();
+  if (Number(lines) !== 2 || !clean) return clean;
+  const words = clean.split(/\s+/);
+  if (words.length < 2) return clean;
+  const mid = Math.ceil(words.length / 2);
+  return `${words.slice(0, mid).join(' ')}
+${words.slice(mid).join(' ')}`;
+}
+
 export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: (session: Session) => void }) {
   const [tab, setTab] = useState<'staff' | 'patient'>('staff');
   const [username, setUsername] = useState('');
@@ -65,7 +76,14 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
       <div className="hero-login">
         <ClinicLogo clinic={clinic} />
         <h1>{clinic.name}</h1>
-        <p>{clinic.specialty || 'حجز وإدارة المواعيد'}</p>
+        {clinic.doctor_name ? (
+          <p className="hero-doctor">{[clinic.doctor_title, clinic.doctor_name].filter(Boolean).join(' ')}</p>
+        ) : null}
+        {clinic.specialty ? (
+          <p className="hero-specialty">{specialtyLines(clinic.specialty, clinic.specialty_lines)}</p>
+        ) : (
+          <p className="hero-specialty">حجز وإدارة المواعيد</p>
+        )}
       </div>
 
       <div className="login-sheet">

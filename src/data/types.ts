@@ -28,6 +28,8 @@ export interface Clinic {
   /** لينك كود الباب — فاضي يعني اللينك الافتراضي للتطبيق. */
   door_link: string;
   theme?: string | null;
+  /** التخصص يظهر في سطر واحد أو سطرين في شاشة الدخول. */
+  specialty_lines?: number | null;
 }
 
 export interface WorkHours {
