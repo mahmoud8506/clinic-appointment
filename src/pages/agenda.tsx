@@ -86,13 +86,37 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* أرقام اليوم في الصفحة: الكل ثم كل حالة موجودة، وكلها بتجمع على إجمالي اليوم */}
-        <div className="ag-stats ag-stats-body">
-          <div className="ag-stat"><b>{ar(scoped.length)}</b><span>مواعيد اليوم</span></div>
-          {COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0).map((status) => (
-            <div className="ag-stat" key={status}><b>{ar(statusCounts[status] ?? 0)}</b><span>{STATUS_LABEL[status]}</span></div>
-          ))}
+        {/* نفس الأربعة اللي في لوحة الإدارة، وتحتها شرايب لباقي الحالات الموجودة */}
+        <div className="grid2" style={{ marginTop: 14, marginBottom: 8 }}>
+          <div className="stat">
+            <div className="stat-value">{ar(scoped.length)}</div>
+            <div className="stat-label">مواعيد اليوم</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'arrived').length)}</div>
+            <div className="stat-label">وصلوا العيادة</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{ar(scoped.filter((b) => ['arrived', 'in_room'].includes(b.status)).length)}</div>
+            <div className="stat-label">في الانتظار</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'pending').length)}</div>
+            <div className="stat-label">قيد التنفيذ</div>
+          </div>
         </div>
+
+        {chips.filter((chip) => !['all', 'pending', 'arrived', 'in_room'].includes(chip.key)).length ? (
+          <div className="wrap" style={{ justifyContent: 'flex-start', marginBottom: 6 }}>
+            {chips
+              .filter((chip) => !['all', 'pending', 'arrived', 'in_room'].includes(chip.key))
+              .map((chip) => (
+                <button key={chip.key} className="chip chip-plum tiny" onClick={() => setFilter(chip.key)}>
+                  {chip.label} {ar(chip.count)}
+                </button>
+              ))}
+          </div>
+        ) : null}
 
         <div className="ag-filters">
           {chips.map((chip) => (
@@ -106,7 +130,7 @@ export function TodayPage() {
           <button className="qic qic-lg" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}>
             <Icon name="clipboard" size={18} />
           </button>
-          <span>اضغط الاسم لفتح الملف</span>
+          <span>السهم بيفتح ملف المريضة</span>
         </div>
 
         <div className="ag-list">
@@ -114,6 +138,7 @@ export function TodayPage() {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
             return (
               <div key={booking.id} className={`ag-card st-${booking.status}`}>
+                <div className="ag-row">
                 <div className="ag-side">
                   <b>{clock12(booking.time)}</b>
                   {booking.queue_no ? <span className="ag-q">دور {ar(booking.queue_no)}</span> : null}
@@ -133,6 +158,12 @@ export function TodayPage() {
                 <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
                   <Icon name="back" size={16} />
                 </button>
+                </div>
+                <div className="ag-foot">
+                  <button className="ag-scan" onClick={() => navigate('/scan')}>
+                    <Icon name="qr" size={13} /> مسح الكود
+                  </button>
+                </div>
               </div>
             );
           })}
