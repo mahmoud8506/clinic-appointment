@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { bookingsRepo } from '../data/repo';
-import { ar, addDays, countNoun, MONTHS, parseISO, todayISO, WEEKDAYS } from '../lib/format';
+import { ar, addDays, MONTHS, parseISO, todayISO, WEEKDAYS } from '../lib/format';
 import { Icon } from './icons';
 
 /** أول يوم في الأسبوع عند العيادة: السبت. */
@@ -62,7 +62,8 @@ export function DayStrip({
             <button key={day} className={`ag-day ${active ? 'active' : ''} ${isToday && !active ? 'today' : ''}`} onClick={() => onPick(day)}>
               <span className="ag-day-name">{WEEKDAYS[parseISO(day).getDay()]}</span>
               <span className="ag-day-num">{ar(parseISO(day).getDate())}</span>
-              <span className="ag-day-count">{countNoun(counts[day] ?? 0, 'موعد', 'موعدين', 'مواعيد', 'موعد')}</span>
+              {/* يوم فيه مواعيد: نقطة صغيرة بس — من غير عدد */}
+              <span className={`ag-day-dot ${counts[day] ? 'on' : ''}`} aria-hidden="true" />
             </button>
           );
         })}

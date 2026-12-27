@@ -598,3 +598,8 @@ a { color: inherit; text-decoration: none; }
   .ag-head-text { flex: 1 1 100%; order: 1; }
   .ag-head-side { order: 2; margin-inline-start: auto; }
 }
+
+/* نقطة اليوم اللي فيه مواعيد بدل عدد المواعيد */
+.ag-day-dot { display: block; width: 5px; height: 5px; border-radius: 50%; margin: 3px auto 0; background: transparent; }
+.ag-day-dot.on { background: var(--rose); }
+.ag-day.active .ag-day-dot.on { background: #fff; }
