@@ -37,7 +37,7 @@ export function ScanPage() {
       if (value.startsWith('patient:')) {
         const id = Number(value.split(':')[1]);
         const patient = await patientsRepo.get(id);
-        if (!patient) throw new Error('مفيش ملف بالكود ده');
+        if (!patient) throw new Error('مفيش ملف بالكارت ده');
         navigate(`/patient/${id}`);
         return;
       }
@@ -96,18 +96,20 @@ export function ScanPage() {
 
   return (
     <div>
-      <Header title="مسح الكود" onBack backTo="/today" actions={<HeaderActions />} />
+      <Header title="مسح الكارت" onBack backTo="/today" actions={<HeaderActions />} />
       <div className="screen">
         {camera === 'on' ? (
           <Card style={{ padding: 8 }}>
             <video ref={videoRef} playsInline muted style={{ width: '100%', borderRadius: 18, background: '#000' }} />
-            <div className="muted tiny center" style={{ marginTop: 8 }}>وجّه الكاميرا على كود الكارت</div>
+            <div className="muted tiny center" style={{ marginTop: 8 }}>وجّه الكاميرا على كارت المريضة</div>
           </Card>
         ) : (
           <Card className="center">
-            <div className="bold">امسح كود الكارت أو كارت الحجز</div>
+            <div className="bold">امسح كارت المريضة أو كارت الحجز</div>
             <div className="muted small" style={{ marginBottom: 10 }}>الحضور يتسجل ورقم الدور يظهر على طول.</div>
-            <Button block onClick={startCamera}><Icon name="scan" size={16} />فتح الكاميرا</Button>
+            <div style={{ padding: '0 8px' }}>
+              <Button block onClick={startCamera}><span className="btn-inline"><Icon name="scan" size={16} /><span>فتح الكاميرا</span></span></Button>
+            </div>
             {camera === 'blocked' ? (
               <div className="notice" style={{ marginTop: 10 }}>
                 <Icon name="alert" size={16} />
@@ -117,7 +119,7 @@ export function ScanPage() {
             {camera === 'unsupported' ? (
               <div className="notice" style={{ marginTop: 10 }}>
                 <Icon name="alert" size={16} />
-                المتصفح ده مش بيدعم قراءة الكود بالكاميرا — اكتب الرقم تحت.
+                المتصفح ده مش بيدعم قراءة الكارت بالكاميرا — اكتب الرقم تحت.
               </div>
             ) : null}
           </Card>
@@ -125,7 +127,7 @@ export function ScanPage() {
 
         <SectionTitle meta="رقم الحجز مثل A-٢٧-١ أو رقم الملف">إدخال يدوي</SectionTitle>
         <div className="stack">
-          <Field label="الكود" value={typed} onChange={setTyped} placeholder="A-27-1" />
+          <Field label="الكارت" value={typed} onChange={setTyped} placeholder="A-27-1" />
           <Button block disabled={busy || !typed.trim()} onClick={() => resolve(typed)}>بحث وتسجيل الحضور</Button>
         </div>
 

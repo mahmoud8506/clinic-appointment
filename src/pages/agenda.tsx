@@ -87,23 +87,23 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* الأربعة المطلوبة: اليوم، لم يصلوا، في الانتظار، في الكشف */}
+        {/* الأربعة المطلوبة: اليوم، وصلت العيادة، في الكشف، خلصت */}
         <div className="grid2" style={{ marginTop: 14, marginBottom: 8 }}>
           <div className="stat">
-            <div className="stat-value">{ar(scoped.length)}</div>
+            <div className="stat-value">{ar(bookings.length)}</div>
             <div className="stat-label">اليوم</div>
           </div>
           <div className="stat">
-            <div className="stat-value">{ar(scoped.filter((b) => !['arrived', 'in_room'].includes(b.status)).length)}</div>
-            <div className="stat-label">لم يصلوا</div>
+            <div className="stat-value">{ar(bookings.filter((b) => ['arrived', 'in_room', 'done'].includes(b.status)).length)}</div>
+            <div className="stat-label">وصلت العيادة</div>
           </div>
           <div className="stat">
-            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'arrived').length)}</div>
-            <div className="stat-label">في الانتظار</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'in_room').length)}</div>
+            <div className="stat-value">{ar(bookings.filter((b) => b.status === 'in_room').length)}</div>
             <div className="stat-label">في الكشف</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{ar(bookings.filter((b) => b.status === 'done').length)}</div>
+            <div className="stat-label">خلصت</div>
           </div>
         </div>
 
@@ -161,7 +161,7 @@ export function TodayPage() {
                 <button className="ag-open" onClick={() => navigate(`/patient/${booking.patient_id}`)} aria-label="فتح ملف المريضة">
                   <Icon name="back" size={16} />
                 </button>
-                <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
+                <button className="ag-scan" onClick={() => navigate('/scan')} aria-label="مسح الكارت" title="مسح الكارت">
                   <Icon name="qr" size={14} />
                 </button>
                 </div>
@@ -190,7 +190,7 @@ export function TodayPage() {
       </div>
 
       <button className="fab fab-scan" onClick={() => navigate('/scan')}>
-        <Icon name="qr" size={18} /> مسح الكود
+        <Icon name="qr" size={18} /> مسح الكارت
       </button>
       <button className="fab" onClick={() => navigate('/booking')}>
         <Icon name="plus" size={18} /> حجز موعد

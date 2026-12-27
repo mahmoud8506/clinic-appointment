@@ -42,7 +42,7 @@ export function DashboardPage() {
         subtitle={`${longDate(today)}${clinic.name ? ` · ${clinic.name}` : ''}`}
         actions={<HeaderActions />}
       />
-      <div className="screen fab-space">
+      <div className="screen">
         <div style={{ padding: '4px 2px 12px' }}>
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
         </div>
@@ -117,12 +117,6 @@ export function DashboardPage() {
         <div style={{ height: 12 }} />
       </div>
 
-      <button className="fab fab-scan fab-square" onClick={() => navigate('/scan')} aria-label="مسح الكود" title="مسح الكود">
-        <Icon name="qr" size={18} />
-      </button>
-      <button className="fab" onClick={() => navigate('/booking')}>
-        <Icon name="plus" size={18} /> حجز موعد
-      </button>
-    </div>
+</div>
   );
 }
