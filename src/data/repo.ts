@@ -481,7 +481,7 @@ export const bookingsRepo = {
   /** Move a booking to another day/time. The reference and the identity stay. */
   async reschedule(
     id: number, date: string, time: string, actor = 'staff',
-    extra: { visit_type_id?: number; notes?: string } = {},
+    extra: { visit_type_id?: number; notes?: string; pending?: boolean } = {},
   ): Promise<void> {
     const booking = await bookingsRepo.get(id);
     if (!booking) throw new Error('الحجز غير موجود');
@@ -497,6 +497,8 @@ export const bookingsRepo = {
     const vt = await visitTypesRepo.get(typeId);
     await run('UPDATE bookings SET date = ?, time = ?, visit_type_id = ?, price = ?, notes = ? WHERE id = ?',
       [date, time, typeId, vt?.price ?? booking.price ?? null, extra.notes ?? booking.notes ?? '', id]);
+    // تعديل المريضة بترجّع الحجز «قيد التنفيذ» لحد ما العيادة تأكده تاني
+    if (extra.pending) await run("UPDATE bookings SET status = 'pending', queue_no = NULL, queue_order = NULL WHERE id = ?", [id]);
     await auditRepo.add(actor, 'تأجيل الموعد', 'booking', String(id),
       `${booking.patient_name} · ${booking.date} ${booking.time} ← ${date} ${time}`);
   },

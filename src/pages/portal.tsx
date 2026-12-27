@@ -15,6 +15,7 @@ export function PortalPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [reminder, setReminder] = useState('');
   const [moveOpen, setMoveOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const toast = useToast();
 
@@ -90,12 +91,10 @@ export function PortalPage() {
               </div>
             ) : null}
             <div className="row" style={{ gap: 8, marginTop: 8 }}>
-              <Button variant="ghost" block className="btn-sm" onClick={() => setMoveOpen(true)}>تأجيل الموعد</Button>
-              <Button variant="ghost" block className="btn-sm" onClick={async () => {
-                await bookingsRepo.cancel(next.id);
-                toast('تم إلغاء الموعد');
-                await load();
-              }}>إلغاء</Button>
+              <Button variant="ghost" block className="btn-sm" onClick={() => setMoveOpen(true)}>تعديل الموعد</Button>
+              <button className="icon-btn danger" onClick={() => setDeleteOpen(true)} aria-label="حذف الموعد">
+                <Icon name="trash" size={17} />
+              </button>
             </div>
           </div>
         ) : (
@@ -171,7 +170,22 @@ export function PortalPage() {
         </div>
       </div>
 
-      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تأجيل الموعد">
+      <Sheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="حذف الموعد">
+        <div className="stack">
+          <div className="muted small">{next ? `${next.visit_name} · ${longDate(next.date)} · ${clock12(next.time)} · ${next.ref}` : ''}</div>
+          <div className="notice"><Icon name="alert" size={16} />الحذف بيلغي الحجز ويفضّي الوقت لحد تاني.</div>
+          <Button block onClick={async () => {
+            if (!next) return;
+            await bookingsRepo.cancel(next.id);
+            setDeleteOpen(false);
+            toast('تم حذف الموعد');
+            await load();
+          }}>احذفي الموعد</Button>
+          <Button variant="ghost" block onClick={() => setDeleteOpen(false)}>رجوع</Button>
+        </div>
+      </Sheet>
+
+      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تعديل الموعد">
         {next ? <MoveBooking booking={next} onDone={async () => { setMoveOpen(false); await load(); }} /> : null}
       </Sheet>
 
@@ -233,7 +247,7 @@ function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: () => P
       <Button block disabled={!date || !time} onClick={async () => {
         setError('');
         try {
-          await bookingsRepo.reschedule(booking.id, date, time, 'patient');
+          await bookingsRepo.reschedule(booking.id, date, time, 'patient', { pending: true });
           toast('تم تأجيل الموعد');
           await onDone();
         } catch (err) { setError((err as Error).message); }

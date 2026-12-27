@@ -708,3 +708,6 @@ body { background: var(--rose); }
 .ag-stats-row.five .ag-stat { scroll-snap-align: start; }
 .ag-days { scroll-snap-type: x proximity; }
 .ag-day { scroll-snap-align: start; }
+
+/* زرار حذف على صفحة المريضة: أيقونة سلة بلون تحذيري */
+.icon-btn.danger { color: #c62828; border-color: #f3d4d4; background: #fdf1f1; flex: 0 0 auto; }
