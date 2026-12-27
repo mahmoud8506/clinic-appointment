@@ -8,7 +8,7 @@ import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView } from '../ui/patient-card';
-import { ar, clock12, longDate, money, shortDate, toLatin } from '../lib/format';
+import { ar, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
   const app = useAppOptional();
@@ -69,9 +69,11 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
   useEffect(() => {
     if (!typeId) return;
     (async () => {
-      const next = await slotsRepo.nextOpenDays(3, typeId);
+      // كل الأيام بتتعرض، مش بس اللي فيها مواعيد فاضية
+      const next = await slotsRepo.upcomingDays(14, typeId);
       setDays(next);
-      setDate(next[0]?.date ?? '');
+      const firstFree = next.find((day) => day.free > 0);
+      setDate(firstFree?.date ?? next[0]?.date ?? '');
     })();
   }, [typeId]);
 
@@ -233,7 +235,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
           </div>
         ) : null}
 
-        <SectionTitle meta={`${ar(days.length)} أيام متاحة`}>التاريخ المتاح</SectionTitle>
+        <SectionTitle meta={`${ar(days.length)} يوم`}>التاريخ المتاح</SectionTitle>
         <div className="row" style={{ gap: 8, justifyContent: 'flex-start' }}>
           {days.map((day) => (
             <button
@@ -269,7 +271,9 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
               ))}
             </div>
           ) : (
-            <Card className="center muted">كل المواعيد في هذا اليوم محجوزة — اختر يوماً آخر</Card>
+            <Card className="center muted">
+              {date === todayISO() ? 'انتهى وقت المواعيد في هذا اليوم — اختر يوماً آخر' : 'كل المواعيد في هذا اليوم محجوزة — اختر يوماً آخر'}
+            </Card>
           )
         ) : (
           <Card className="center muted">العيادة مغلقة في هذا اليوم — اختر يوماً آخر</Card>

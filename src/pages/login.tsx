@@ -144,13 +144,23 @@ function SignupSheet({ open, onClose, onCreated }: { open: boolean; onClose: () 
       const cleaned = phone.replace(/\s/g, '');
       if (!/^01\d{9}$/.test(cleaned)) throw new Error('اكتب رقم موبايل صحيح مثل 01012345678');
       if (password.length < 4) throw new Error('كلمة السر ٤ أرقام أو أكثر');
-      const existing = await patientsRepo.byPhoneOrFile(cleaned);
+      // رقم جديد = ملف جديد، والحساب بيتعمل مع الملف. الإشعار ده بس لما الرقم
+      // نفسه يكون له حساب بالفعل — مش بعد ما الملف يعمل حساب لوحده.
+      const existing = await patientsRepo.byPhone(cleaned);
+      if (existing) {
+        const taken = await usersRepo.forPatient(existing.id);
+        if (taken) throw new Error('هذا الرقم له حساب بالفعل، استخدمي «نسيت كلمة السر»');
+      }
       const patientId = existing
         ? existing.id
         : await patientsRepo.create({ name: name.trim(), phone: cleaned });
-      const already = await usersRepo.forPatient(patientId);
-      if (already) throw new Error('هذا الرقم له حساب بالفعل، استخدمي «نسيت كلمة السر»');
-      await usersRepo.create({ role: 'patient', name: name.trim() || existing?.name || 'مريضة', username: cleaned, password, patient_id: patientId });
+      const account = await usersRepo.forPatient(patientId);
+      if (account) {
+        // الملف بيعمل حساب بكلمة سر مولّدة — بنحط عليها اللي كتبته
+        await usersRepo.setPassword(account.id, password);
+      } else {
+        await usersRepo.create({ role: 'patient', name: name.trim() || existing?.name || 'مريضة', username: cleaned, password, patient_id: patientId });
+      }
       toast('تم إنشاء الحساب');
       onCreated(cleaned, password);
     } catch (err) {

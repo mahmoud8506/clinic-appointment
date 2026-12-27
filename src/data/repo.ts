@@ -213,6 +213,13 @@ export const patientsRepo = {
       FROM patients p WHERE p.id = ?`, [id]);
     return rows[0];
   },
+  /** بحث بالموبايل بالظبط — مش رقم ملف ولا جزء من الرقم. */
+  async byPhone(phone: string): Promise<Patient | undefined> {
+    const cleaned = phone.replace(/\s/g, '');
+    if (!cleaned) return undefined;
+    const rows = await q<Patient>('SELECT * FROM patients WHERE phone = ? LIMIT 1', [cleaned]);
+    return rows[0];
+  },
   async byPhoneOrFile(term: string): Promise<Patient | undefined> {
     const cleaned = term.replace(/\s/g, '');
     const rows = await q<Patient>('SELECT * FROM patients WHERE phone = ? OR file_no = ? LIMIT 1', [cleaned, cleaned]);
@@ -361,6 +368,10 @@ export const bookingsRepo = {
         "SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND time = ? AND status != 'cancelled'",
         [input.date, input.time]);
       if (Number(taken[0]?.n ?? 0) >= capacity) throw new Error('هذا الموعد اكتمل، اختر وقتاً آخر');
+      // النهاردة: مفيش حجز في وقت عدّى
+      if (input.date === todayISO() && minutesOf(input.time) <= minutesOf(nowClock())) {
+        throw new Error('الوقت ده عدّى — اختر وقتاً بعده');
+      }
       return insertBooking(input);
     });
   },
@@ -728,20 +739,39 @@ export const slotsRepo = {
     const step = vt?.minutes ?? clinic.exam_minutes;
     const capacity = clinic.slot_capacity;
     const periods: Array<[string, string]> = [];
-    if (hours.p1_from && hours.p1_to) periods.push([hours.p1_from, hours.p1_to]);
-    if (hours.p2_from && hours.p2_to) periods.push([hours.p2_from, hours.p2_to]);
+    // الفترة بتتحسب بس لو طرفيها موجودين والنهاية بعد البداية
+    if (hours.p1_from && hours.p1_to && minutesOf(hours.p1_to) > minutesOf(hours.p1_from)) periods.push([hours.p1_from, hours.p1_to]);
+    if (hours.p2_from && hours.p2_to && minutesOf(hours.p2_to) > minutesOf(hours.p2_from)) periods.push([hours.p2_from, hours.p2_to]);
     const taken = await q<{ time: string; n: number }>(
       "SELECT time, COUNT(*) AS n FROM bookings WHERE date = ? AND status != 'cancelled' GROUP BY time", [date]);
     const takenMap = new Map(taken.map((t) => [t.time, Number(t.n)]));
+    // النهاردة: الوقت اللي عدّ خلاص مش بيتعرض ولا بيتحسب في «متاحة»
+    const isToday = date === todayISO();
+    const nowMinutes = minutesOf(nowClock());
     const slots: { time: string; booked: number; capacity: number; full: boolean }[] = [];
     for (const [from, to] of periods) {
       for (let m = minutesOf(from); m + step <= minutesOf(to); m += step) {
+        if (isToday && m <= nowMinutes) continue;
         const time = timeOf(m);
         const booked = takenMap.get(time) ?? 0;
         slots.push({ time, booked, capacity, full: booked >= capacity });
       }
     }
     return { open: true, slots };
+  },
+  /** كل الأيام الجاية بالترتيب — فيها مواعيد فاضية أو لأ — للاختيار في حجز جديد. */
+  async upcomingDays(count: number, visitTypeId: number, fromDate = todayISO()) {
+    const days: { date: string; free: number; total: number }[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const date = addDays(fromDate, i);
+      const { open, slots } = await slotsRepo.forDate(date, visitTypeId);
+      days.push({
+        date,
+        free: open ? slots.filter((slot) => !slot.full).length : 0,
+        total: open ? slots.length : 0,
+      });
+    }
+    return days;
   },
   /** The next open days that still have a free slot, starting today. */
   async nextOpenDays(count: number, visitTypeId: number, fromDate = todayISO()) {

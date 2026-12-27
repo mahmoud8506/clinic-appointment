@@ -30,6 +30,8 @@ export async function openDatabase(): Promise<SqlDriver> {
   await dropStarterTypes(driver);
   await rewriteLegacyRefs(driver);
   await normalizeLegacyStatuses(driver);
+  await repairReversedPeriods(driver);
+  await ensureWorkHours(driver);
 
   return driver;
 }
@@ -90,6 +92,32 @@ async function dropStarterTypes(driver: SqlDriver): Promise<void> {
  * the shape the doctor specified: a letter for the two-hour clinic block, the day
  * of the month, then a counter inside that block (A-27-1, A-27-2, B-27-1).
  */
+/** كل يوم لازم يكون له صف في work_hours، وإلا التعديل بيضيع من غير ما يشتكي. */
+async function ensureWorkHours(driver: SqlDriver): Promise<void> {
+  for (let dow = 0; dow <= 6; dow += 1) {
+    await driver.run('INSERT OR IGNORE INTO work_hours (dow, is_open, p1_from, p1_to, p2_from, p2_to) VALUES (?, 0, NULL, NULL, NULL, NULL)', [dow]);
+  }
+}
+
+/** أي فترة اتخزنت بالعكس (النهاية قبل البداية) بتتصلح مرة واحدة. */
+async function repairReversedPeriods(driver: SqlDriver): Promise<void> {
+  const rows = await driver.query<{ dow: number; p1_from: string | null; p1_to: string | null; p2_from: string | null; p2_to: string | null }>(
+    'SELECT dow, p1_from, p1_to, p2_from, p2_to FROM work_hours');
+  for (const row of rows) {
+    const fixes: string[] = [];
+    const values: Array<string | number> = [];
+    if (row.p1_from && row.p1_to && row.p1_from > row.p1_to) {
+      fixes.push('p1_from = ?, p1_to = ?'); values.push(row.p1_to, row.p1_from);
+    }
+    if (row.p2_from && row.p2_to && row.p2_from > row.p2_to) {
+      fixes.push('p2_from = ?, p2_to = ?'); values.push(row.p2_to, row.p2_from);
+    }
+    if (!fixes.length) continue;
+    values.push(row.dow);
+    await driver.run(`UPDATE work_hours SET ${fixes.join(', ')} WHERE dow = ?`, values);
+  }
+}
+
 /** الحالات القديمة (مؤكد / لم تحضر) تتترجم للحالات الستة اللي في الكود. */
 async function normalizeLegacyStatuses(driver: SqlDriver): Promise<void> {
   await driver.run("UPDATE bookings SET status = 'booked' WHERE status = 'confirmed'");

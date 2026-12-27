@@ -5,10 +5,11 @@ import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
+import { WEEKDAYS } from '../lib/format';
 import { Button, Card, Chip, Field, Header, QrImage, RowLink, SectionTitle, Sheet, StatusChip, Stepper, useToast } from '../ui/components';
 import { STATUS_FLOW } from '../data/types';
 import { Icon } from '../ui/icons';
-import { HoursEditor } from '../ui/hours-editor';
+import { HoursEditor, hoursProblems } from '../ui/hours-editor';
 import { ar, countNoun, longDate, nounAr } from '../lib/format';
 import { formatPhone } from '../data/repo';
 import { qrDataUrl } from '../lib/qr';
@@ -114,7 +115,13 @@ export function HoursPage() {
     <div>
       <Header title="أيام وساعات العمل" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
-        <HoursEditor value={hours} onChange={setHours} />
+        <HoursEditor
+          value={hours}
+          onChange={setHours}
+          onCommit={async (day) => {
+            await hoursRepo.update(day.dow, day);
+          }}
+        />
         <SectionTitle>المواعيد</SectionTitle>
         <Card>
           <div className="row-between">
@@ -135,6 +142,12 @@ export function HoursPage() {
         </Card>
         <div style={{ marginTop: 16 }}>
           <Button block onClick={async () => {
+            const problems = hoursProblems(hours);
+            if (problems.length) {
+              const names = problems.map((p) => WEEKDAYS[p.dow]).join('، ');
+              toast(`كمّل ساعات ${names} الأول — اليوم المفتوح لازم يكون له فترة كاملة`);
+              return;
+            }
             for (const day of hours) await hoursRepo.update(day.dow, day);
             await clinicRepo.update({ exam_minutes: exam, slot_capacity: capacity });
             await refreshClinic();
