@@ -327,10 +327,7 @@ export function TodayPage() {
         onBack
         backTo="/dashboard"
         link={<button className="ag-ic" onClick={() => setMonthOpen(true)} aria-label="عرض الشهر"><Icon name="calendar" size={18} /></button>}
-        actions={<>
-          <button className="icon-btn plain" onClick={() => navigate('/patients')} aria-label="بحث"><Icon name="search" size={18} /></button>
-          <HeaderActions />
-        </>}
+        actions={<HeaderActions />}
       />
 
       <div className="screen">
