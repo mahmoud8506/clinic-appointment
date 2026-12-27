@@ -4,7 +4,6 @@ import { bookingsRepo, statsRepo } from '../data/repo';
 import type { BookingRow } from '../data/types';
 import { navigate } from '../router';
 import { Card, Header, RefBadge, SectionTitle, StatusChip } from '../ui/components';
-import { COUNTER_ORDER, STATUS_LABEL, type BookingStatus } from '../data/types';
 import { Icon, type IconName } from '../ui/icons';
 import { ar, clock12, longDate, shortDate, todayISO } from '../lib/format';
 import type { PageId } from '../lib/permissions';
@@ -29,9 +28,14 @@ export function DashboardPage() {
   }, [today]);
 
   const firstName = clinic.doctor_name.split(' ')[0] || session.name;
-  // Every state that exists gets a card, and the cards add up to the day's total.
-  const statusCards = COUNTER_ORDER.filter((status) => (stats.byStatus[status] ?? 0) > 0)
-    .map((status) => ({ status, count: stats.byStatus[status] ?? 0 }));
+  // الشريط: أربع خلايا بس، ومجموعهم = اليوم كله. و«اليوم N» عنوان فوقهم مش خانة.
+  const dayTotal = stats.all - (stats.byStatus.cancelled ?? 0);
+  const cells = [
+    { key: 'soon', value: (stats.byStatus.booked ?? 0) + (stats.byStatus.pending ?? 0), label: 'لسه جاي', to: '/today?only=soon' },
+    { key: 'arrived', value: stats.byStatus.arrived ?? 0, label: 'وصلت العيادة', to: '/today?only=arrived' },
+    { key: 'in_room', value: stats.byStatus.in_room ?? 0, label: 'في الكشف', to: '/today?only=in_room' },
+    { key: 'done', value: stats.byStatus.done ?? 0, label: 'خلصت', to: '/today?only=done' },
+  ];
   const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
   const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
 
@@ -47,24 +51,14 @@ export function DashboardPage() {
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً دكتور {firstName}</div>
         </div>
 
-        {/* أربعة كروت في صف واحد: مواعيد اليوم، وصلوا العيادة، خلصت، قيد التنفيذ */}
+        <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
         <div className="ag-stats4">
-          <button className="stat" onClick={() => navigate('/today')}>
-            <div className="stat-value">{ar(stats.all)}</div>
-            <div className="stat-label">مواعيد اليوم</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today?only=arrived')}>
-            <div className="stat-value">{ar(stats.arrived)}</div>
-            <div className="stat-label">وصلوا العيادة</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today')}>
-            <div className="stat-value">{ar(stats.byStatus.done ?? 0)}</div>
-            <div className="stat-label">خلصت</div>
-          </button>
-          <button className="stat" onClick={() => navigate('/today')}>
-            <div className="stat-value">{ar(stats.byStatus.pending ?? 0)}</div>
-            <div className="stat-label">قيد التنفيذ</div>
-          </button>
+          {cells.map((cell) => (
+            <button key={cell.key} className="stat" onClick={() => navigate(cell.to)}>
+              <div className="stat-value">{ar(cell.value)}</div>
+              <div className="stat-label">{cell.label}</div>
+            </button>
+          ))}
         </div>
 
         <SectionTitle>اختصارات</SectionTitle>

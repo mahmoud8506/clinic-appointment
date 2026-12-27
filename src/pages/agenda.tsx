@@ -10,7 +10,13 @@ import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate,
 export function TodayPage() {
   const { canSeeMoney, clinic, session } = useApp();
   const only = new URLSearchParams(location.hash.split('?')[1] ?? '').get('only');
-  const [filter, setFilter] = useState<'all' | BookingStatus>(only === 'arrived' || only === 'waiting' ? 'arrived' : 'all');
+  const [filter, setFilter] = useState<'all' | 'soon' | BookingStatus>(
+    only === 'arrived' || only === 'waiting' ? 'arrived'
+      : only === 'soon' ? 'soon'
+      : only === 'in_room' ? 'in_room'
+      : only === 'done' ? 'done'
+      : 'all');
+  const soonStatuses: BookingStatus[] = ['booked', 'pending'];
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [stats, setStats] = useState<{ all: number; arrived: number; waiting: number; revenue: number; visits: number; byStatus: Record<string, number> }>({ all: 0, arrived: 0, waiting: 0, revenue: 0, visits: 0, byStatus: {} });
   const today = todayISO();
@@ -42,7 +48,11 @@ export function TodayPage() {
   // One set drives the counters, the chips and the list: what he counts is what he sees.
   // كل حجز داخل في العدّاد بتاع حالته، فمجموع الحالات = إجمالي اليوم بالظبط
   const scoped = bookings;
-  const shown = filter === 'all' ? bookings : bookings.filter((booking) => booking.status === filter);
+  const shown = filter === 'all'
+    ? bookings
+    : filter === 'soon'
+      ? bookings.filter((booking) => soonStatuses.includes(booking.status))
+      : bookings.filter((booking) => booking.status === filter);
   const arrivedCount = scoped.filter((booking) => ['arrived', 'in_room', 'done'].includes(booking.status)).length;
   const waitingCount = scoped.filter((booking) => ['arrived', 'in_room'].includes(booking.status)).length;
   // حالات قديمة في قواعد بيانات قديمة تتترجم للحالات الستة
@@ -53,9 +63,12 @@ export function TodayPage() {
     const key = norm(booking.status);
     statusCounts[key] = (statusCounts[key] ?? 0) + 1;
   }
-  // الشريط: أربع خلايا ثابتة في صف واحد — اليوم، وصلت العيادة، في الكشف، خلصت
-  const strip: Array<{ key: string; label: string; value: number; filter: 'all' | BookingStatus }> = [
-    { key: 'today', label: 'اليوم', value: bookings.length, filter: 'all' },
+  // الشريط: أربع خلايا بس، ومجموعهم = اليوم كله. و«اليوم N» عنوان فوقهم مش خانة.
+  const soonCount = soonStatuses.reduce((sum, status) => sum + (statusCounts[status] ?? 0), 0);
+  // اليوم = مجموع الخلايا الأربعة بالظبط (الحجز الملغي مش داخل في يوم العمل)
+  const dayTotal = soonCount + (statusCounts.arrived ?? 0) + (statusCounts.in_room ?? 0) + (statusCounts.done ?? 0);
+  const strip: Array<{ key: string; label: string; value: number; filter: 'all' | 'soon' | BookingStatus }> = [
+    { key: 'soon', label: 'لسه جاي', value: soonCount, filter: 'soon' },
     { key: 'arrived', label: STATUS_LABEL.arrived, value: statusCounts.arrived ?? 0, filter: 'arrived' },
     { key: 'in_room', label: STATUS_LABEL.in_room, value: statusCounts.in_room ?? 0, filter: 'in_room' },
     { key: 'done', label: STATUS_LABEL.done, value: statusCounts.done ?? 0, filter: 'done' },
@@ -98,7 +111,8 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* شريط العدادات: أربع خلايا ثابتة في صف واحد، وهي نفسها الفلتر */}
+        {/* اليوم عنوان فوق الشريط، والشريط أربع خلايا بتجمع اليوم كله */}
+        <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
         <div className="ag-stats-row">
           {strip.map((cell) => (
             <button
@@ -156,7 +170,9 @@ export function TodayPage() {
             <Card className="center muted">
               {filter === 'all'
                 ? (date === today ? 'لا توجد حجوزات اليوم' : 'لا توجد حجوزات في هذا اليوم')
-                : `لا يوجد أحد بحالة «${STATUS_LABEL[filter as BookingStatus]}» في هذا اليوم`}
+                : filter === 'soon'
+                  ? 'لا يوجد أحد لسه جاي في هذا اليوم'
+                  : `لا يوجد أحد بحالة «${STATUS_LABEL[filter as BookingStatus]}» في هذا اليوم`}
             </Card>
           ) : null}
         </div>
