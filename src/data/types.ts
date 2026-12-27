@@ -22,6 +22,7 @@ export interface Clinic {
   exam_minutes: number;
   slot_capacity: number;
   whatsapp_template: string;
+  theme?: string | null;
 }
 
 export interface WorkHours {

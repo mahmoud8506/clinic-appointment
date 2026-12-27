@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -128,6 +128,9 @@ export const MIGRATIONS: Record<number, string[]> = {
    * The booking keeps the base price of its visit type in bookings.price; the
    * بنود live beside it so the invoice can show why the total changed.
    */
+  3: [
+    `ALTER TABLE clinic ADD COLUMN theme TEXT NOT NULL DEFAULT 'burgundy'`,
+  ],
   2: [
     `CREATE TABLE booking_items (
        id INTEGER PRIMARY KEY AUTOINCREMENT,

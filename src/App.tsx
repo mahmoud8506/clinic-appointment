@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { applyTheme } from './lib/themes';
 import { openDatabase } from './data/db';
 import { bookingsRepo, clinicRepo, notificationsRepo, permissionsRepo } from './data/repo';
 import { databaseFile } from './data/db';
@@ -193,6 +194,11 @@ export function App() {
   }, [session?.userId, refreshPermissions]);
 
   // نسخة يومية تلقائية جوه التطبيق، زي الواتس — بعد ما قاعدة البيانات تفتح.
+  // The clinic's theme is applied on every page as soon as the row is loaded.
+  useEffect(() => {
+    applyTheme(clinic?.theme ?? undefined);
+  }, [clinic?.theme]);
+
   useEffect(() => {
     if (!ready || !clinic) return;
     const file = databaseFile();

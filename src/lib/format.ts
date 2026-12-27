@@ -17,7 +17,7 @@ export function toLatin(value: string): string {
 }
 
 export function refLabel(ref: string): string {
-  return `#${ar(ref)}`;
+  return ar(ref);
 }
 
 /**
