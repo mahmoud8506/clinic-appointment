@@ -25,6 +25,8 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
   const [types, setTypes] = useState<VisitType[]>([]);
   const [typeId, setTypeId] = useState<number | null>(null);
   const [days, setDays] = useState<Array<{ date: string; free: number; total: number }>>([]);
+  // أقرب موعد متاح: أول يوم فيه وقت فاضي، وأول وقت فاضي فيه
+  const [nearest, setNearest] = useState<{ date: string; time: string } | null>(null);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()));
   const [monthOpen, setMonthOpen] = useState(false);
   const [dayCounts, setDayCounts] = useState<Record<string, number>>({});
@@ -72,6 +74,15 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
     })();
   }, [isPatient, session?.patientId]);
 
+  /** أقرب موعد متاح: أول يوم فيه فاضي، وأول وقت فاضي فيه. */
+  const loadNearest = useCallback(async (list: Array<{ date: string; free: number }>, type = typeId) => {
+    const day = list.find((item) => item.free > 0);
+    if (!day || !type) { setNearest(null); return; }
+    const result = await slotsRepo.forDate(day.date, type);
+    const slot = result.slots.find((item) => !item.full);
+    setNearest(slot ? { date: day.date, time: slot.time } : null);
+  }, [typeId]);
+
   useEffect(() => {
     if (!typeId) return;
     (async () => {
@@ -80,6 +91,7 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
       setDays(next);
       const firstFree = next.find((day) => day.free > 0);
       setDate(firstFree?.date ?? next[0]?.date ?? '');
+      await loadNearest(next);
     })();
   }, [typeId]);
 
@@ -129,7 +141,9 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
     setTime((current) => (result.slots.some((slot) => slot.time === current && !slot.full)
       ? current
       : (result.slots.find((slot) => !slot.full)?.time ?? '')));
-    setDays(await slotsRepo.upcomingDays(14, typeId));
+    const list = await slotsRepo.upcomingDays(14, typeId);
+    setDays(list);
+    await loadNearest(list);
     const first = `${date.slice(0, 7)}-01`;
     const last = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
     setDayCounts(await bookingsRepo.countsBetween(first, addDays(first, last - 1)));
@@ -269,6 +283,22 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
             </button>
           ))}
         </div>
+
+        {nearest ? (
+          <div className="card tight" style={{ marginBottom: 12, background: '#fff4f8', borderColor: 'var(--plum)' }}>
+            <div className="row-between">
+              <div>
+                <div className="muted tiny">أقرب موعد متاح</div>
+                <div className="bold">{longDate(nearest.date)} · {clock12(nearest.time)}</div>
+              </div>
+              <Button className="btn-sm" onClick={() => {
+                setDate(nearest.date);
+                setWeekStart(startOfWeek(nearest.date));
+                setTime(nearest.time);
+              }}>خديه</Button>
+            </div>
+          </div>
+        ) : null}
 
         <SectionTitle>التاريخ المتاح</SectionTitle>
         {/* نفس شريط صفحة المواعيد: الشهر فوق، والأسبوع تحته */}
