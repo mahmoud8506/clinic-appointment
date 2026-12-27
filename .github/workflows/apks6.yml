@@ -1,0 +1,38 @@
+name: apks6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: |
+          mkdir -p signing
+          base64 -d signing/clinic.keystore.b64 > signing/clinic.keystore
+          npm run build
+          npx --yes @capacitor/cli@6 add android
+          npx --yes @capacitor/cli@6 sync android
+          python3 .github/patch-gradle.py
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon | tee /tmp/build.log
+          grep -E "minifyReleaseWithR8|shrinkRelease" /tmp/build.log
+          find app/build/outputs/apk -name '*.apk' -exec ls -l {} +
+          cp "$(find app/build/outputs/apk -name '*.apk' | head -1)" ../clinic-appointment.apk
+          ls -l ../clinic-appointment.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: clinic-appointment 1.0.0
+          body: Release APK built from the same source as the site.
+          files: clinic-appointment.apk
