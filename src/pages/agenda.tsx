@@ -19,6 +19,7 @@ export function TodayPage() {
       : only === 'in_room' ? 'in_room'
       : only === 'done' ? 'done'
       : only === 'pending' ? 'pending'
+      : only === 'booked' ? 'booked'
       : 'all');
   const soonStatuses: BookingStatus[] = ['booked', 'pending'];
   const [bookings, setBookings] = useState<BookingRow[]>([]);
