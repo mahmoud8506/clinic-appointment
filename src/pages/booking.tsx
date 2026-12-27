@@ -165,9 +165,9 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
         {!isPatient && !guest && !patientId ? (
           <>
             <div className="field">
-              <span className="field-label">ابحث برقم الموبايل أو رقم الملف</span>
+              <span className="field-label">ابحث بالاسم أو الموبايل أو رقم الملف</span>
               <span className="field-row">
-                <input value={lookup} onChange={(event) => setLookup(event.target.value)} placeholder="01xxxxxxxxx أو ٩٩١٨" inputMode="tel" />
+                <input value={lookup} onChange={(event) => setLookup(event.target.value)} placeholder="الاسم أو 01xxxxxxxxx أو ٩٩١٨" onKeyDown={(event) => { if (event.key === 'Enter') find(); }} />
                 <button className="icon-btn plain" onClick={find} aria-label="بحث"><Icon name="search" size={18} /></button>
               </span>
             </div>
