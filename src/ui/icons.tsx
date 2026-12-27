@@ -12,10 +12,10 @@ const paths: Record<string, JSX.Element> = {
    * ونقط، عشان الوزن البصري يساوي أيقونات المرضى والإيراد والإعدادات.
    */
   calendar: (<>
-    <rect x="3" y="4.6" width="18" height="16.8" rx="4" />
-    <rect x="3" y="4.6" width="18" height="5.4" rx="3" fill="currentColor" stroke="none" />
-    <path d="M7.4 2.3v4.4M16.6 2.3v4.4" />
-    <path d="M7.6 14.2h.01M12 14.2h.01M16.4 14.2h.01M7.6 17.4h.01M12 17.4h.01" />
+    <rect x="3.9" y="5" width="16.2" height="15.4" rx="3.6" />
+    <rect x="3.9" y="5" width="16.2" height="4.2" rx="3.2" fill="currentColor" stroke="none" />
+    <path d="M8 3v3.4M16 3v3.4" />
+    <path d="M7.9 14h.01M12 14h.01M16.1 14h.01M7.9 17.2h.01M12 17.2h.01" />
   </>),
   clock: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
   users: (<><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 11a3 3 0 1 0 0-6" /><path d="M18 20a5 5 0 0 0-3-4.6" /></>),

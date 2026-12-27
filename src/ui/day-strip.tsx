@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bookingsRepo } from '../data/repo';
 import { ar, addDays, countNoun, MONTHS, parseISO, todayISO, WEEKDAYS } from '../lib/format';
 import { Icon } from './icons';
@@ -13,28 +13,48 @@ export function startOfWeek(iso: string): string {
  * شريط الأيام اللي في صفحة المواعيد — نفس الشكل ونفس السلوك في أي صفحة تختار يوماً.
  * الشهر فوقه، والسهمين بيحركوا أسبوع، والضغط على الشهر بيفتح شبكة الشهر.
  */
+/** نفس اليوم من الشهر اللي بعده/قبله، ولو الشهر أقصر بناخد آخر يوم فيه. */
+export function shiftMonth(iso: string, delta: number): string {
+  const d = parseISO(iso);
+  const year = d.getFullYear();
+  const month = d.getMonth() + delta;
+  const last = new Date(year, month + 1, 0).getDate();
+  const day = Math.min(d.getDate(), last);
+  const next = new Date(year, month, day);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+}
+
 export function DayStrip({
-  date, weekStart, counts, onPick, onShiftWeek, onMonthOpen,
+  date, weekStart, counts, onPick, onShiftWeek, onShiftMonth, onMonthOpen,
 }: {
   date: string;
   weekStart: string;
   counts: Record<string, number>;
   onPick: (day: string) => void;
   onShiftWeek: (days: number) => void;
+  /** السهمين بيحركوا الشهر نفسه؛ لو مش موجودين بيرجعوا لتحريك الأسبوع. */
+  onShiftMonth?: (delta: number) => void;
   onMonthOpen: () => void;
 }) {
   const today = todayISO();
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const stripRef = useRef<HTMLDivElement | null>(null);
+
+  // اليوم المختار يفضل ظاهر في الشريط أول ما يفتح وبعد أي حركة
+  useEffect(() => {
+    const active = stripRef.current?.querySelector('.ag-day.active') as HTMLElement | null;
+    active?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [date, weekStart]);
   return (
     <>
       <div className="ag-month">
-        <button className="ag-arrow" onClick={() => onShiftWeek(7)} aria-label="الأسبوع التالي"><Icon name="back" size={16} /></button>
+        <button className="ag-arrow" onClick={() => (onShiftMonth ? onShiftMonth(1) : onShiftWeek(7))} aria-label="الشهر التالي"><Icon name="back" size={16} /></button>
         <button className="btn-plain bold" onClick={onMonthOpen}>
           {MONTHS[parseISO(date).getMonth()]} {ar(parseISO(date).getFullYear())}
         </button>
-        <button className="ag-arrow" onClick={() => onShiftWeek(-7)} aria-label="الأسبوع السابق"><Icon name="forward" size={16} /></button>
+        <button className="ag-arrow" onClick={() => (onShiftMonth ? onShiftMonth(-1) : onShiftWeek(-7))} aria-label="الشهر السابق"><Icon name="forward" size={16} /></button>
       </div>
-      <div className="ag-days">
+      <div className="ag-days" ref={stripRef}>
         {week.map((day) => {
           const active = day === date;
           const isToday = day === today;

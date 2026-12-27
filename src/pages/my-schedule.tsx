@@ -4,7 +4,7 @@ import { personalRepo } from '../data/repo';
 import type { PersonalEventRow } from '../data/types';
 import { addDays, ar, clock12, longDate, shortDate, todayISO } from '../lib/format';
 import { Button, Card, Field, Header, SectionTitle, Sheet, useToast } from '../ui/components';
-import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
+import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 import { Icon } from '../ui/icons';
 
 /**
@@ -107,6 +107,7 @@ export function MySchedulePage() {
               counts={Object.fromEntries(busyDates.map((day) => [day, 1]))}
               onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); }}
               onShiftWeek={(days) => { const next = addDays(weekStart, days); setWeekStart(next); setDate(next); }}
+              onShiftMonth={(delta) => { const next = shiftMonth(date, delta); setDate(next); setWeekStart(startOfWeek(next)); }}
               onMonthOpen={() => setMode('month')}
             />
           </div>

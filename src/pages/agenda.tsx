@@ -6,7 +6,7 @@ import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { openWhatsApp } from '../lib/whatsapp-open';
-import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
+import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
@@ -216,6 +216,7 @@ export function TodayPage() {
           counts={counts}
           onPick={setDate}
           onShiftWeek={(days) => setWeekStart(addDays(weekStart, days))}
+          onShiftMonth={(delta) => { const next = shiftMonth(date, delta); setDate(next); setWeekStart(startOfWeek(next)); }}
           onMonthOpen={() => setMonthOpen(true)}
         />
 

@@ -10,7 +10,7 @@ import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView } from '../ui/patient-card';
 import { ar, addDays, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
 import { openWhatsApp } from '../lib/whatsapp-open';
-import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
+import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
   const app = useAppOptional();
@@ -263,6 +263,7 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
           counts={dayCounts}
           onPick={setDate}
           onShiftWeek={(step) => setWeekStart(addDays(weekStart, step))}
+          onShiftMonth={(delta) => { const next = shiftMonth(date, delta); setDate(next); setWeekStart(startOfWeek(next)); }}
           onMonthOpen={() => setMonthOpen(true)}
         />
 

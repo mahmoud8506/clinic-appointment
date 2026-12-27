@@ -398,8 +398,14 @@ a { color: inherit; text-decoration: none; }
 .ag-stat span { font-size: 10.5px; opacity: .9; }
 .ag-month { margin-top: 14px; background: var(--card, #fff); border-radius: 18px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 6px 18px rgba(106,27,154,.06); }
 .ag-arrow { width: 28px; height: 28px; border-radius: 10px; background: var(--plum-bg); color: var(--plum); display: grid; place-items: center; }
-.ag-days { display: flex; gap: 8px; margin-top: 12px; }
-.ag-day { flex: 1; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 8px 0 6px; text-align: center; min-width: 0; }
+/* شريط الأيام بيتزحلق بالإصبع، وكل يوم بحجمه — مش بيتزنق عشان السبعة يركبوا */
+.ag-days {
+  display: flex; gap: 8px; margin-top: 12px;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px; scroll-behavior: smooth;
+}
+.ag-days::-webkit-scrollbar { display: none; }
+.ag-day { flex: 0 0 auto; width: 52px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 8px 0 6px; text-align: center; }
 .ag-day-name { display: block; font-size: 10px; color: var(--muted); }
 .ag-day-num { display: block; font-size: 17px; font-weight: 800; }
 .ag-day-count { display: block; font-size: 9.5px; color: var(--rose); font-weight: 700; margin-top: 2px; }
