@@ -88,7 +88,7 @@ export function TodayPage() {
         </div>
 
         {/* الأربعة المطلوبة: اليوم، وصلت العيادة، في الكشف، خلصت */}
-        <div className="grid2" style={{ marginTop: 14, marginBottom: 8 }}>
+        <div className="ag-stats4">
           <div className="stat">
             <div className="stat-value">{ar(bookings.length)}</div>
             <div className="stat-label">اليوم</div>
