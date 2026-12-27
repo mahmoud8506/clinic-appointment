@@ -368,12 +368,30 @@ a { color: inherit; text-decoration: none; }
   color: #fff; padding: 12px 18px 18px; border-radius: 0 0 28px 28px;
 }
 .ag-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.ag-head-text { min-width: 0; }
+/* النص بياخد اللي فاضل، والأيقونات حجمها ثابت — فالعنوان مش بيلف ولا بيزنق نفسه */
+.ag-head-text { min-width: 0; flex: 1 1 auto; }
 .ag-head-side { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .ag-ic { width: 38px; height: 38px; border-radius: 14px; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; }
 .ag-hero .icon-btn { background: rgba(255,255,255,.16); color: #fff; }
-.ag-title { font-size: 23px; font-weight: 800; margin: 0; line-height: 1.25; }
-.ag-sub { font-size: 13px; opacity: .85; margin-top: 3px; }
+.ag-title {
+  font-size: 23px; font-weight: 800; margin: 0; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ag-sub {
+  font-size: 13px; opacity: .85; margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* على الشاشات الضيقة (متصفح جوه التطبيق) العنوان بينزل درجة بدل ما يلف سطرين */
+@media (max-width: 430px) {
+  .ag-title { font-size: 20px; }
+  .ag-sub { font-size: 12px; }
+}
+@media (max-width: 370px) {
+  .hdr { padding: 12px 14px 18px; }
+  .ag-title { font-size: 17.5px; letter-spacing: 0; }
+  .ag-sub { font-size: 11.5px; }
+  .ag-head-side { gap: 5px; }
+}
 .ag-stats { display: flex; gap: 8px; margin-top: 16px; }
 .ag-stat { flex: 1; background: rgba(255,255,255,.14); border-radius: 16px; padding: 8px 6px; text-align: center; }
 .ag-stat b { display: block; font-size: 19px; font-weight: 800; }
@@ -525,4 +543,18 @@ a { color: inherit; text-decoration: none; }
   body { background: #fff !important; }
   .print-page { padding: 0; max-width: none; }
   .print-table th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* «مواعيد اليوم»: مسافة واحدة (14px) بين كل بلوك، وهوامش جانبية واحدة */
+.ag-stats-row { margin-top: 14px; }
+.day-total { margin: 14px 2px 0; }
+.ag-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+}
+.ag-actions .qic-label {
+  width: 100%; height: 44px; justify-content: center; padding: 0 10px; font-size: 12.5px;
+}
+.ag-list { margin-top: 14px; }
+@media (max-width: 370px) {
+  .ag-actions .qic-label { font-size: 11.5px; height: 42px; padding: 0 6px; }
 }

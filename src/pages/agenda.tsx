@@ -234,25 +234,23 @@ export function TodayPage() {
         </div>
 
 
-        <div className="sect ag-sect">
-          <button className="qic qic-lg qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
+        {/* أربع أزرار في شبكة ٢×٢ بعرض واحد، بنفس المسافة بين كل بلوك في الصفحة */}
+        <div className="ag-actions">
+          <button className="qic qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
             <Icon name="clipboard" size={17} />
             <span>قائمة الانتظار</span>
           </button>
-          <button className="qic qic-lg qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
+          <button className="qic qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
             <Icon name="plus" size={17} />
             <span>إضافة موعد</span>
           </button>
-        </div>
-
-        <div className="sect ag-sect">
           {tomorrowRows.length ? (
-            <button className="qic qic-lg qic-label" aria-label="تذكير مواعيد بكرة" onClick={() => setRemindOpen(true)}>
+            <button className="qic qic-label" aria-label="تذكير مواعيد بكرة" onClick={() => setRemindOpen(true)}>
               <Icon name="whatsapp" size={17} />
               <span>تذكير بكرة ({ar(tomorrowRows.length)})</span>
             </button>
           ) : null}
-          <button className="qic qic-lg qic-label" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
+          <button className="qic qic-label" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
             <Icon name="file" size={17} />
             <span>طباعة الجدول</span>
           </button>
