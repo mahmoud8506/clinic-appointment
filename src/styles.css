@@ -683,17 +683,18 @@ body { background: var(--rose); }
   border-radius: 9px; background: var(--rose); color: #fff; font-size: 11px; line-height: 18px;
 }
 
-/* خمس خلايا في سطر واحد: متساوية، والليبل بيصغر بدل ما يلف سطرين */
-.ag-stats-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.ag-stats-row.five .ag-stat { padding: 9px 2px; }
-.ag-stats-row.five .ag-stat span { font-size: 9.5px; letter-spacing: -0.2px; }
-.ag-stats-row.five .ag-stat b { font-size: 18px; }
-@media (max-width: 370px) {
-  .ag-stats-row.five { gap: 5px; }
-  .ag-stats-row.five .ag-stat { padding: 8px 1px; }
-  .ag-stats-row.five .ag-stat span { font-size: 8.8px; }
-  .ag-stats-row.five .ag-stat b { font-size: 16px; }
+/*
+ * خمس خلايا في سطر واحد: كل خلية بعرض ثابت والليبل بحجمه العادي،
+ * ولو السطر مش كفاها بتتسحب أفقياً بالإصبع بدل ما تتزنق أو تصغر.
+ */
+.ag-stats-row.five {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; padding-bottom: 2px;
 }
+.ag-stats-row.five::-webkit-scrollbar { display: none; }
+.ag-stats-row.five .ag-stat { flex: 0 0 auto; width: 84px; padding: 9px 4px; }
+.ag-stats-row.five .ag-stat span { font-size: 11px; }
+.ag-stats-row.five .ag-stat b { font-size: 18px; }
 
 /* مقبض ترتيب الدور على كارت «وصلت العيادة» */
 .ag-grip {
