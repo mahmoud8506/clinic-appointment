@@ -696,13 +696,18 @@ body { background: var(--rose); }
  * ولو السطر مش كفاها بتتسحب أفقياً بالإصبع بدل ما تتزنق أو تصغر.
  */
 .ag-stats-row.five {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none;
   -webkit-overflow-scrolling: touch; padding-bottom: 2px;
 }
 .ag-stats-row.five::-webkit-scrollbar { display: none; }
-.ag-stats-row.five .ag-stat { flex: 0 0 auto; width: 84px; padding: 9px 4px; }
-.ag-stats-row.five .ag-stat span { font-size: 11px; }
-.ag-stats-row.five .ag-stat b { font-size: 18px; }
+/* نفس الخلية بالظبط على الرئيسية و«مواعيد اليوم»: أبيض، رقم فوق باللون، وليبل رمادي تحته */
+.ag-stats-row.five .ag-stat {
+  flex: 0 0 auto; width: 78px; padding: 16px 4px 12px;
+  background: #fff; border: 1px solid #f2e7ec; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.ag-stats-row.five .ag-stat b { font-size: 22px; font-weight: 800; color: var(--rose); line-height: 1; }
+.ag-stats-row.five .ag-stat span { font-size: 11px; color: var(--muted); font-weight: 600; line-height: 1.2; }
 
 /* مقبض ترتيب الدور على كارت «وصلت العيادة» */
 .ag-grip {
