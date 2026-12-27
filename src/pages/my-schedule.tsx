@@ -116,7 +116,11 @@ export function MySchedulePage() {
           </div>
         )}
 
-        {days.length === 0 ? <Card className="center muted">لا توجد مواعيد في هذه الفترة</Card> : null}
+        {days.length === 0 ? (
+          <div style={{ marginTop: 18 }}>
+            <Card className="center muted">لا توجد مواعيد في هذه الفترة</Card>
+          </div>
+        ) : null}
 
         {days.map((day) => (
           <div key={day}>

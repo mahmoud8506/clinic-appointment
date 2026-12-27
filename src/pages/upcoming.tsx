@@ -57,7 +57,9 @@ export function UpcomingPage() {
         </div>
 
         {groups.length === 0 ? (
-          <Card className="center muted">لا توجد مواعيد قادمة</Card>
+          <div style={{ marginTop: 12 }}>
+            <Card className="center muted">لا توجد مواعيد قادمة</Card>
+          </div>
         ) : null}
 
         {groups.map(([date, list]) => (
