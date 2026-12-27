@@ -148,7 +148,6 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
         title="حجز موعد جديد"
         onBack
         backTo={guest ? '/login' : isPatient ? '/portal' : '/today'}
-        link={!isPatient && !guest ? <button className="hdr-link" onClick={() => navigate('/patients')}>واجهة المرضى</button> : undefined}
         actions={app ? <HeaderActions /> : undefined}
       />
       <div className="screen fab-space">

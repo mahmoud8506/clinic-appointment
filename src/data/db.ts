@@ -29,6 +29,7 @@ export async function openDatabase(): Promise<SqlDriver> {
 
   await dropStarterTypes(driver);
   await rewriteLegacyRefs(driver);
+  await normalizeLegacyStatuses(driver);
 
   return driver;
 }
@@ -89,6 +90,12 @@ async function dropStarterTypes(driver: SqlDriver): Promise<void> {
  * the shape the doctor specified: a letter for the two-hour clinic block, the day
  * of the month, then a counter inside that block (A-27-1, A-27-2, B-27-1).
  */
+/** الحالات القديمة (مؤكد / لم تحضر) تتترجم للحالات الستة اللي في الكود. */
+async function normalizeLegacyStatuses(driver: SqlDriver): Promise<void> {
+  await driver.run("UPDATE bookings SET status = 'booked' WHERE status = 'confirmed'");
+  await driver.run("UPDATE bookings SET status = 'cancelled' WHERE status = 'no_show'");
+}
+
 async function rewriteLegacyRefs(driver: SqlDriver): Promise<void> {
   const done = await driver.query<{ value: number }>("SELECT value FROM counters WHERE name = 'refs_rewritten'");
   if (done.length) return;

@@ -45,12 +45,21 @@ export function TodayPage() {
   const shown = filter === 'all' ? bookings : bookings.filter((booking) => booking.status === filter);
   const arrivedCount = scoped.filter((booking) => ['arrived', 'in_room', 'done'].includes(booking.status)).length;
   const waitingCount = scoped.filter((booking) => ['arrived', 'in_room'].includes(booking.status)).length;
+  // حالات قديمة في قواعد بيانات قديمة تتترجم للحالات الستة
+  const norm = (status: string): BookingStatus =>
+    status === 'confirmed' ? 'booked' : status === 'no_show' ? 'cancelled' : (status as BookingStatus);
   const statusCounts: Partial<Record<BookingStatus, number>> = {};
-  for (const booking of scoped) statusCounts[booking.status] = (statusCounts[booking.status] ?? 0) + 1;
-  const presentStates = COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0);
-  // خلايا الشريط: اليوم + كل حالة موجودة. لغاية 4 في صف واحد، وأكتر من كده صفين متوازنين
-  const counterCells = 1 + presentStates.length;
-  const counterCols = counterCells <= 4 ? counterCells : Math.ceil(counterCells / 2);
+  for (const booking of scoped) {
+    const key = norm(booking.status);
+    statusCounts[key] = (statusCounts[key] ?? 0) + 1;
+  }
+  // الشريط: أربع خلايا ثابتة في صف واحد — اليوم، وصلت العيادة، في الكشف، خلصت
+  const strip: Array<{ key: string; label: string; value: number }> = [
+    { key: 'today', label: 'اليوم', value: bookings.length },
+    { key: 'arrived', label: STATUS_LABEL.arrived, value: statusCounts.arrived ?? 0 },
+    { key: 'in_room', label: STATUS_LABEL.in_room, value: statusCounts.in_room ?? 0 },
+    { key: 'done', label: STATUS_LABEL.done, value: statusCounts.done ?? 0 },
+  ];
   const chips: Array<{ key: 'all' | BookingStatus; label: string; count: number }> = [
     ...COUNTER_ORDER.filter((status) => (statusCounts[status] ?? 0) > 0)
       .map((status) => ({ key: status as 'all' | BookingStatus, label: STATUS_LABEL[status], count: statusCounts[status] ?? 0 })),
@@ -94,11 +103,10 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* اليوم مع كل حالة موجودة، فالأرقام بتجمع على إجمالي اليوم */}
-        <div className="ag-stats-row" style={{ gridTemplateColumns: `repeat(${counterCols}, minmax(0, 1fr))` }}>
-          <div className="ag-stat"><b>{ar(bookings.length)}</b><span>اليوم</span></div>
-          {presentStates.map((status) => (
-            <div className="ag-stat" key={status}><b>{ar(statusCounts[status] ?? 0)}</b><span>{STATUS_LABEL[status]}</span></div>
+        {/* شريط العدادات: أربع خلايا في صف واحد */}
+        <div className="ag-stats-row">
+          {strip.map((cell) => (
+            <div className="ag-stat" key={cell.key}><b>{ar(cell.value)}</b><span>{cell.label}</span></div>
           ))}
         </div>
 
