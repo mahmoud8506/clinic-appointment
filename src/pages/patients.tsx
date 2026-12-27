@@ -136,7 +136,8 @@ export function AddPatientSheet({ open, onClose, onAdded }: { open: boolean; onC
 }
 
 export function PatientFilePage({ id }: { id: number }) {
-  const { canSeeMoney, canEditPrices, isDoctor, clinic } = useApp();
+  const { canSeeMoney, canEditPrices, isDoctor, clinic, can } = useApp();
+  const canEditFile = can('patient', 'edit');
   const [patient, setPatient] = useState<PatientRow | null>(null);
   const [visits, setVisits] = useState<VisitRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
@@ -239,12 +240,16 @@ export function PatientFilePage({ id }: { id: number }) {
             </div>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 14 }}>
-            <Button variant="ghost" block className="btn-sm" onClick={() => setEditOpen(true)}>تعديل الملف</Button>
-            <Button variant="ghost" block className="btn-sm" onClick={async () => {
-              await patientsRepo.remove(patient.id);
-              toast('تم حذف الملف');
-              navigate('/patients');
-            }}>حذف الملف</Button>
+            {canEditFile ? (
+              <>
+                <Button variant="ghost" block className="btn-sm" onClick={() => setEditOpen(true)}>تعديل الملف</Button>
+                <Button variant="ghost" block className="btn-sm" onClick={async () => {
+                  await patientsRepo.remove(patient.id);
+                  toast('تم حذف الملف');
+                  navigate('/patients');
+                }}>حذف الملف</Button>
+              </>
+            ) : null}
             <Button variant="ghost" block className="btn-sm" onClick={() => {
               downloadFile(`patient-${patient.file_no}.csv`,
                 `\ufeffالاسم,الملف,الموبايل,الزيارات\n${patient.name},${patient.file_no},${patient.phone},${visits.length}`,
@@ -360,14 +365,14 @@ export function PatientFilePage({ id }: { id: number }) {
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="خيارات الملف">
         <div className="stack">
-          <Button variant="ghost" block onClick={() => { setMenu(false); setEditOpen(true); }}>تعديل الملف</Button>
+          {canEditFile ? <Button variant="ghost" block onClick={() => { setMenu(false); setEditOpen(true); }}>تعديل الملف</Button> : null}
           <Button variant="ghost" block onClick={() => { setMenu(false); navigate('/booking'); }}>حجز موعد جديد</Button>
-          <Button variant="ghost" block onClick={async () => {
+          {canEditFile ? <Button variant="ghost" block onClick={async () => {
             await patientsRepo.remove(patient.id);
             setMenu(false);
             toast('تم حذف الملف');
             navigate('/patients');
-          }}><Icon name="trash" size={16} />حذف الملف</Button>
+          }}><Icon name="trash" size={16} />حذف الملف</Button> : null}
         </div>
       </Sheet>
 
