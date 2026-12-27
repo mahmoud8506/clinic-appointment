@@ -30,8 +30,6 @@ export function SettingsPage() {
         <Card className="tight" style={{ padding: '4px 12px' }}>
           <RowLink icon="home" title="بيانات العيادة" subtitle="الاسم والعنوان والتليفون والشعار" onClick={() => navigate('/settings-clinic')} />
           <RowLink icon="calendar" title="أيام وساعات العمل" subtitle="أيام الأسبوع ومواعيد الفتح والإغلاق" onClick={() => navigate('/settings-hours')} />
-          <RowLink icon="clock" title="مدة الكشف" subtitle={`المدة الافتراضية ${ar(clinic.exam_minutes)} دقيقة`} onClick={() => navigate('/settings-booking')} />
-          <RowLink icon="users" title="سعة الموعد" subtitle={`${countNoun(clinic.slot_capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} في نفس الوقت`} onClick={() => navigate('/settings-booking')} />
         </Card>
 
         <SectionTitle meta="بالترتيب، وكل حالة بلونها">حالات الحجز</SectionTitle>
@@ -57,8 +55,7 @@ export function SettingsPage() {
 
         <SectionTitle>البيانات</SectionTitle>
         <Card className="tight" style={{ padding: '4px 12px' }}>
-          <RowLink icon="file" title="أنواع الزيارات" subtitle="الأنواع والمدة والسعر — إضافة وتعديل وحذف" onClick={() => navigate('/doctors?focus=types')} />
-          <RowLink icon="chart" title="الخدمات" subtitle="الخدمات اللي بتقدمها العيادة، كل واحدة بسعرها" onClick={() => navigate('/doctors?focus=services')} />
+          <RowLink icon="file" title="أنواع الزيارة والأسعار" subtitle="مدة الكشف وسعة الموعد وأنواع الزيارات والخدمات — صفحة واحدة" onClick={() => navigate('/doctors')} />
           <RowLink icon="users" title="ملف المرضى" subtitle="كل الملفات — بحث بالموبايل أو رقم الملف" onClick={() => navigate('/patients')} />
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
@@ -222,24 +219,6 @@ export function BookingSettingsPage() {
     <div>
       <Header title="الحجز والتواصل" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
-        <Card>
-          <div className="row-between">
-            <div>
-              <div className="bold">مدة الكشف</div>
-              <div className="muted small">المدة الافتراضية للموعد</div>
-            </div>
-            <Stepper value={exam} onChange={setExam} min={5} max={120} suffix="دقيقة" />
-          </div>
-          <div className="divider" />
-          <div className="row-between">
-            <div>
-              <div className="bold">سعة الموعد</div>
-              <div className="muted small">عدد المرضى في نفس الوقت</div>
-            </div>
-            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix={nounAr(capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} />
-          </div>
-        </Card>
-
         <SectionTitle>رسالة الواتساب</SectionTitle>
         <Card>
           <div className="muted small" style={{ marginBottom: 8 }}>

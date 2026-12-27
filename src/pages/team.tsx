@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { doctorsRepo, servicesRepo, usersRepo, visitTypesRepo } from '../data/repo';
+import { clinicRepo, doctorsRepo, servicesRepo, usersRepo, visitTypesRepo } from '../data/repo';
 import type { Doctor, Service, User, VisitType } from '../data/types';
 import { navigate } from '../router';
-import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, useToast } from '../ui/components';
+import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, Stepper, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { ar, clock12, money, shortDate } from '../lib/format';
+import { ar, clock12, money, nounAr, shortDate } from '../lib/format';
 
 function lastSeen(iso: string): string {
   const d = new Date(iso);
@@ -46,6 +46,22 @@ export function DoctorsPage() {
   const [addDoctor, setAddDoctor] = useState(false);
   const toast = useToast();
   const canEdit = can('doctors', 'edit');
+  const [exam, setExam] = useState(clinic.exam_minutes);
+  const [capacity, setCapacity] = useState(clinic.slot_capacity);
+  const { refreshClinic } = useApp();
+
+  /** مدة الكشف: بتتكتب في مكان واحد، وبتظبط مدة الأنواع اللي كانت متساوية معاها. */
+  async function saveExam(value: number) {
+    setExam(value);
+    await clinicRepo.update({ exam_minutes: value });
+    await refreshClinic();
+    await load();
+  }
+  async function saveCapacity(value: number) {
+    setCapacity(value);
+    await clinicRepo.update({ slot_capacity: value });
+    await refreshClinic();
+  }
 
   const load = useCallback(async () => {
     setDoctors(await doctorsRepo.list());
@@ -57,34 +73,30 @@ export function DoctorsPage() {
 
   return (
     <div>
-      <Header title="الأطباء وأنواع الزيارة" onBack backTo="/dashboard" actions={<HeaderActions />} />
+      <Header title="أنواع الزيارة والأسعار" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
-        <SectionTitle meta="الاسم يظهر على كارت المريضة ورسالة التأكيد">الأطباء</SectionTitle>
-        <div className="stack">
-          {doctors.map((doctor) => (
-            <Card key={doctor.id} className="tight">
-              <div className="row" style={{ gap: 12 }}>
-                <Avatar name={doctor.name} tone="plum" />
-                <div className="grow">
-                  <div className="row" style={{ gap: 8 }}>
-                    <span className="bold">{doctor.title} {doctor.name}</span>
-                    {clinic.doctor_name.includes(doctor.name.split(' ')[0]) ? <Chip tone="rose">أنت</Chip> : null}
-                  </div>
-                  <div className="muted small">{doctor.specialty || '—'} · كل الصفحات</div>
-                </div>
-              </div>
-            </Card>
-          ))}
-          {doctors.length === 0 ? <Card className="center muted">لا يوجد أطباء بعد</Card> : null}
-        </div>
-        {canEdit ? (
-          <div style={{ marginTop: 10 }}>
-            <Button variant="ghost" block onClick={() => setAddDoctor(true)}><Icon name="plus" size={16} />إضافة طبيب</Button>
+        {/* رقمين بس للعيادة كلها، ومن هنا بيتحددوا — مفيش نسخة تانية في أي صفحة */}
+        <SectionTitle meta="قيمة واحدة للعيادة كلها">إعدادات المواعيد</SectionTitle>
+        <Card>
+          <div className="row-between">
+            <div>
+              <div className="bold">مدة الكشف</div>
+              <div className="muted small">بتحدد عدد المواعيد في الساعة</div>
+            </div>
+            <Stepper value={exam} onChange={(value) => saveExam(value)} min={5} max={120} suffix="دقيقة" />
           </div>
-        ) : null}
+          <div className="divider" />
+          <div className="row-between">
+            <div>
+              <div className="bold">سعة الموعد</div>
+              <div className="muted small">كام مريضة في نفس الوقت</div>
+            </div>
+            <Stepper value={capacity} onChange={(value) => saveCapacity(value)} min={1} max={10} suffix={nounAr(capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} />
+          </div>
+        </Card>
 
         <div id="types" />
-        <SectionTitle meta="المدة والسعر لكل نوع — اضغط النوع لتعديله">أنواع الزيارة</SectionTitle>
+        <SectionTitle meta="السعر لكل نوع — اضغط النوع لتعديله">أنواع الزيارة</SectionTitle>
         <div className="stack">
           {types.map((type) => (
             <Card key={type.id} className="tight" onClick={canEdit ? () => setEditType(type) : undefined}>
@@ -94,7 +106,7 @@ export function DoctorsPage() {
                   <div>
                     <div className="bold">{type.name}</div>
                     <div className="muted small">
-                      {ar(type.minutes)} دقيقة{(links[type.id] ?? []).length ? ` · ${ar((links[type.id] ?? []).length)} خدمة` : ''}
+                      {(links[type.id] ?? []).length ? `${ar((links[type.id] ?? []).length)} خدمة` : 'بدون خدمات'}
                     </div>
                   </div>
                 </div>
@@ -153,6 +165,31 @@ export function DoctorsPage() {
             <Button variant="ghost" block onClick={() => setAddService(true)}><Icon name="plus" size={16} />إضافة خدمة</Button>
           </div>
         ) : null}
+
+        <div id="doctors" />
+        <SectionTitle meta="الاسم يظهر على كارت المريضة ورسالة التأكيد">الأطباء</SectionTitle>
+        <div className="stack">
+          {doctors.map((doctor) => (
+            <Card key={doctor.id} className="tight">
+              <div className="row" style={{ gap: 12 }}>
+                <Avatar name={doctor.name} tone="plum" />
+                <div className="grow">
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="bold">{doctor.title} {doctor.name}</span>
+                    {clinic.doctor_name.includes(doctor.name.split(' ')[0]) ? <Chip tone="rose">أنت</Chip> : null}
+                  </div>
+                  <div className="muted small">{doctor.specialty || '—'} · كل الصفحات</div>
+                </div>
+              </div>
+            </Card>
+          ))}
+          {doctors.length === 0 ? <Card className="center muted">لا يوجد أطباء بعد</Card> : null}
+        </div>
+        {canEdit ? (
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={() => setAddDoctor(true)}><Icon name="plus" size={16} />إضافة طبيب</Button>
+          </div>
+        ) : null}
       </div>
 
       <TypeSheet
@@ -208,7 +245,8 @@ function TypeSheet({ open, type, onClose, onSaved }: { open: boolean; type: Visi
       <div className="stack">
         <Field label="الاسم" value={name} onChange={setName} placeholder="كشف" />
         <div className="row" style={{ gap: 10 }}>
-          <div className="grow"><Field label="المدة (دقيقة)" value={minutes} onChange={setMinutes} inputMode="numeric" /></div>
+          {/* المدة بقت واحدة للعيادة من «مدة الكشف» — مفيش مدة لكل نوع */}
+
           <div className="grow"><Field label="السعر (ج.م)" value={price} onChange={setPrice} inputMode="numeric" placeholder="٣٠٠" /></div>
         </div>
         <div className="muted tiny">السعر بيظهر على كارت الحجز وفي الفاتورة، وتقدر تسيبه فاضي لو النوع بدون سعر.</div>

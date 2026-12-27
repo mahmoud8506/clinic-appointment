@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HeaderActions, useApp } from '../App';
+import { HeaderActions } from '../App';
 import { bookingsRepo } from '../data/repo';
 import type { BookingRow, BookingStatus } from '../data/types';
 import { ar, clock12, longDate, shortDate, todayISO } from '../lib/format';
@@ -11,7 +11,6 @@ import { Card, Chip, Header, SectionTitle } from '../ui/components';
  * مقسّمة يوم بيوم. صفحة عرض بس — مفيش تعديل ولا حذف من هنا.
  */
 export function UpcomingPage() {
-  const { canSeeMoney } = useApp();
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [only, setOnly] = useState<'all' | BookingStatus>('all');
   const today = todayISO();
@@ -74,9 +73,9 @@ export function UpcomingPage() {
                       <b style={{ minWidth: 58 }}>{clock12(row.time)}</b>
                       <span>
                         <span className="bold" style={{ display: 'block' }}>{row.patient_name}</span>
-                        <span className="muted small">
+                        {/* سطر واحد بس: النوع ورقم الحجز — السعر مش هنا عشان السطر ما يتكسرش */}
+                        <span className="muted small" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {row.visit_name} · {row.ref}
-                          {canSeeMoney && row.price ? ` · ${row.price} ج.م` : ''}
                         </span>
                       </span>
                     </span>

@@ -503,3 +503,8 @@ a { color: inherit; text-decoration: none; }
   border: 1px dashed rgba(122, 28, 66, 0.35);
   opacity: 0.96;
 }
+
+/* زرار الإضافة في «مواعيدي» على الشمال زي الموكاب */
+.fab-start { left: 18px; right: auto; }
+/* صف حروف الأسبوع فوق شبكة الشهر لازم يبان كامل */
+.monthgrid > .tiny { line-height: 1.6; padding-bottom: 2px; }

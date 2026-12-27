@@ -144,7 +144,7 @@ export function MySchedulePage() {
         <div style={{ height: 80 }} />
       </div>
 
-      <button className="fab" onClick={() => startNew()} aria-label="موعد جديد">+</button>
+      <button className="fab fab-start" onClick={() => startNew()} aria-label="موعد جديد">+</button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={editing ? 'تعديل الموعد' : 'موعد جديد'}>
         <div className="stack">

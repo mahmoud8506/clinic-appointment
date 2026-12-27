@@ -80,9 +80,10 @@ export function MonthGrid({ value, onPick, marked }: { value: string; onPick: (d
   return (
     <div>
       <div className="row-between" style={{ marginBottom: 10 }}>
-        <button className="icon-btn plain" onClick={() => shift(1)} aria-label="الشهر التالي"><Icon name="forward" size={18} /></button>
+        {/* نفس اتجاه أسهم شريط الأسبوع: اليمين بيقدّم، والشمال بيرجّع */}
+        <button className="icon-btn plain" onClick={() => shift(1)} aria-label="الشهر التالي"><Icon name="back" size={18} /></button>
         <span className="bold">{label}</span>
-        <button className="icon-btn plain" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon name="back" size={18} /></button>
+        <button className="icon-btn plain" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon name="forward" size={18} /></button>
       </div>
       <div className="monthgrid">
         {['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map((letter, i) => (

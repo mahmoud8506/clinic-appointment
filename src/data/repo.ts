@@ -840,9 +840,8 @@ export const slotsRepo = {
     const dow = parseISO(date).getDay();
     const hours = await hoursRepo.get(dow);
     if (!hours || !hours.is_open) return { open: false, slots: [] as { time: string; booked: number; capacity: number; full: boolean }[] };
-    // مدة الزيارة هي اللي بتحدد تقطيع الشبكة، والافتراضي بتاع العيادة لو النوع ملهوش مدة
-    const vt = await visitTypesRepo.get(visitTypeId);
-    const step = Math.max(5, Number(vt?.minutes) || Number(clinic.exam_minutes) || 20);
+    // «مدة الكشف» بتاعة العيادة هي المصدر الوحيد لتقطيع الشبكة — مفيش مدة لكل نوع
+    const step = Math.max(5, Number(clinic.exam_minutes) || 20);
     const capacity = clinic.slot_capacity;
     const periods: Array<[string, string]> = [];
     // الفترة بتتحسب بس لو طرفيها موجودين والنهاية بعد البداية
