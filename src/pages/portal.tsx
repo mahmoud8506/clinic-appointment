@@ -188,11 +188,10 @@ export function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: 
         onMonthOpen={() => setMonthOpen(true)}
       />
       <div className="wrap">
-        {slots.map((slot) => (
+        {slots.filter((slot) => !slot.full).map((slot) => (
           <button
             key={slot.time}
-            className={`slot ${time === slot.time ? 'active' : ''} ${slot.full ? 'blocked' : ''}`}
-            disabled={slot.full}
+            className={`slot ${time === slot.time ? 'active' : ''}`}
             onClick={() => setTime(slot.time)}
           >
             {clock12(slot.time)}

@@ -149,6 +149,16 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
         id = existing ? existing.id : await patientsRepo.create({ name: patientName.trim(), phone: cleaned });
         setPatientId(id);
       }
+      // مريضة واحدة، حجز واحد في اليوم
+      const already = await bookingsRepo.onDay(id, date);
+      if (already) {
+        if (isPatient || guest) {
+          throw new Error(`عندك حجز يوم ${longDate(date)} الساعة ${clock12(already.time)} — تقدري تغيّري موعده بدل ما تحجزي تاني`);
+        }
+        toast(`ليها حجز في نفس اليوم · ${already.ref}`);
+        navigate(`/pass/${already.id}`);
+        return;
+      }
       const bookingId = await bookingsRepo.create({
         patient_id: id, visit_type_id: typeId, date, time, notes,
         source: isPatient ? 'patient' : guest ? 'guest' : 'staff',

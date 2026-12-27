@@ -362,6 +362,15 @@ export const bookingsRepo = {
       WHERE b.date = ? AND b.status != 'cancelled'
       ORDER BY b.time`, [date]);
   },
+  /** حجز المريضة في يوم معيّن (غير الملغي) — لو موجود يبقى مش هينفع حجز تاني في نفس اليوم. */
+  async onDay(patientId: number, date: string): Promise<BookingRow | undefined> {
+    const rows = await q<BookingRow>(`
+      SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
+      FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
+      WHERE b.patient_id = ? AND b.date = ? AND b.status != 'cancelled'
+      ORDER BY b.time LIMIT 1`, [patientId, date]);
+    return rows[0];
+  },
   async get(id: number): Promise<BookingRow | undefined> {
     const rows = await q<BookingRow>(`
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
@@ -405,6 +414,11 @@ export const bookingsRepo = {
         "SELECT COUNT(*) AS n FROM bookings WHERE date = ? AND time = ? AND status != 'cancelled'",
         [input.date, input.time]);
       if (Number(taken[0]?.n ?? 0) >= capacity) throw new Error('هذا الموعد اكتمل، اختر وقتاً آخر');
+      // مريضة واحدة، حجز واحد في اليوم — لو ليها حجز تاني في نفس اليوم مينفعش يتعمل واحد جديد
+      const sameDay = await q<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM bookings WHERE patient_id = ? AND date = ? AND status != 'cancelled'",
+        [input.patient_id, input.date]);
+      if (Number(sameDay[0]?.n ?? 0) > 0) throw new Error('عندها حجز في نفس اليوم بالفعل');
       // النهاردة: مفيش حجز في وقت عدّى
       if (input.date === todayISO() && minutesOf(input.time) <= minutesOf(nowClock())) {
         throw new Error('الوقت ده عدّى — اختر وقتاً بعده');
