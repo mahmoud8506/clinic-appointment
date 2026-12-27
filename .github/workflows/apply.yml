@@ -1,0 +1,38 @@
+name: apply
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply
+        run: |
+          set -x
+          ls patch | head -30
+          ls patch | wc -l
+          python3 - <<'PYEOF'
+          import base64, glob, os, re
+          files = sorted(glob.glob('patch/a*.b64'), key=lambda f: int(re.sub(r'\D', '', os.path.basename(f)) or 0))
+          print('order:', [os.path.basename(f) for f in files])
+          data = b''.join(base64.urlsafe_b64decode(open(f, 'rb').read()) for f in files)
+          open('/tmp/all.tgz', 'wb').write(data)
+          print('bytes:', len(data))
+          PYEOF
+          ls -l /tmp/all.tgz
+          tar tzf /tmp/all.tgz | head -5
+          tar xzf /tmp/all.tgz -C .
+          rm -rf patch
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git status --short | head -30
+          git commit -m "clinic: all pending screens and fixes from tonight" || echo "nothing to commit"
+          git pull --rebase origin main
+          git push
