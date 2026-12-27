@@ -335,7 +335,8 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
 export function PassPage({ id, guest = false }: { id: number; guest?: boolean }) {
   const app = useAppOptional();
   const session = app?.session ?? null;
-  const canMoney = app?.canSeeMoney ?? false;
+  // المريضة ما تشوفش أي سعر — السعر على جانب العيادة بس
+  const canMoney = (app?.canSeeMoney ?? false) && !guest && session?.role !== 'patient';
   const canEditPrices = app?.canEditPrices ?? false;
   const [booking, setBooking] = useState<BookingRow | null>(null);
   const [items, setItems] = useState<LineItem[]>([]);
