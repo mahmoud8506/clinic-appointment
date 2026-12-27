@@ -23,6 +23,7 @@ import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPag
 import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
+import { AccountPage } from './pages/account';
 import { ScanPage } from './pages/scan';
 import { UpcomingPage } from './pages/upcoming';
 import { MySchedulePage } from './pages/my-schedule';
@@ -101,7 +102,7 @@ function homeFor(role: Session['role'], perms: Record<PageId, Perm>): string {
 
 function allowed(role: Session['role'], route: string, perms: Record<PageId, Perm>): boolean {
   const [head] = segments(route);
-  if (role === 'patient') return ['portal', 'pass', 'booking'].includes(head ?? '');
+  if (role === 'patient') return ['portal', 'pass', 'booking', 'account'].includes(head ?? '');
   return allows(perms, pageOfRoute(head ?? 'dashboard'), 'view');
 }
 
@@ -140,6 +141,7 @@ function renderRoute(route: string): ReactNode {
     case 'settings-shared': return <SharedDbPage />;
     case 'revenue': return <RevenuePage />;
     case 'portal': return <PortalPage />;
+    case 'account': return <AccountPage />;
     case 'permissions': return <PermissionsPage />;
     case 'scan': return <ScanPage />;
     case 'upcoming': return <UpcomingPage />;

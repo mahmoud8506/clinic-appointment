@@ -311,6 +311,10 @@ export const usersRepo = {
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     return Number(rows[0].id);
   },
+  async get(id: number): Promise<User | undefined> {
+    const rows = await q<User>('SELECT * FROM users WHERE id = ?', [id]);
+    return rows[0];
+  },
   async setPassword(id: number, password: string): Promise<void> {
     await run('UPDATE users SET password = ?, pass_hash = ?, password_enc = ? WHERE id = ?',
       ['', hashPassword(password), await encryptText(password), id]);

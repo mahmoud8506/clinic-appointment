@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { HeaderActions, useApp } from '../App';
+import { useApp } from '../App';
 import { bookingsRepo, formatPhone, patientsRepo, queuePositions, slotsRepo, usersRepo } from '../data/repo';
 import { STATUS_LABEL, type BookingRow, type Patient } from '../data/types';
 import { navigate } from '../router';
@@ -10,7 +10,7 @@ import { addDays, ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
 export function PortalPage() {
-  const { session, clinic } = useApp();
+  const { session, clinic, openBell, signOut } = useApp();
   const [rows, setRows] = useState<BookingRow[]>([]);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [reminder, setReminder] = useState('');
@@ -62,7 +62,23 @@ export function PortalPage() {
 
   return (
     <div>
-      <Header title="حسابي" actions={<HeaderActions />} />
+      <Header
+        title="حسابي"
+        actions={
+          <>
+            {/* جراب الأيقونات: الجرس، مفتاح كلمة السر، وخروج */}
+            <button className="icon-btn" onClick={openBell} aria-label="التنبيهات">
+              <Icon name="bell" size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => navigate('/account')} aria-label="الحساب">
+              <Icon name="key" size={18} />
+            </button>
+            <button className="icon-btn plum" onClick={signOut} aria-label="خروج">
+              <Icon name="logout" size={18} />
+            </button>
+          </>
+        }
+      />
       <div className="screen">
         <div style={{ padding: '4px 2px 16px' }}>
           <div style={{ fontSize: 24, fontWeight: 800 }}>أهلاً {session.name.split(' ')[0]}</div>
@@ -164,9 +180,6 @@ export function PortalPage() {
           {rows.length === 0 ? <Card className="center muted">لا توجد مواعيد بعد</Card> : null}
         </div>
 
-        <div style={{ marginTop: 16 }}>
-          <Button variant="ghost" block onClick={() => setPasswordOpen(true)}>تغيير كلمة السر</Button>
-        </div>
         <div className="center" style={{ marginTop: 18 }}>
           {clinic.address.trim() ? (
             <div className="muted tiny" style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center' }}>
@@ -268,7 +281,7 @@ export function MoveBooking({ booking, onDone }: { booking: BookingRow; onDone: 
   );
 }
 
-function ChangePassword({ onSaved }: { onSaved: () => void }) {
+export function ChangePassword({ onSaved }: { onSaved: () => void }) {
   const { session } = useApp();
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
