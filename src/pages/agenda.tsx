@@ -87,23 +87,23 @@ export function TodayPage() {
           })}
         </div>
 
-        {/* نفس الأربعة اللي في لوحة الإدارة، وتحتها شرايب لباقي الحالات الموجودة */}
+        {/* الأربعة المطلوبة: اليوم، لم يصلوا، في الانتظار، في الكشف */}
         <div className="grid2" style={{ marginTop: 14, marginBottom: 8 }}>
           <div className="stat">
             <div className="stat-value">{ar(scoped.length)}</div>
-            <div className="stat-label">مواعيد اليوم</div>
+            <div className="stat-label">اليوم</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{ar(scoped.filter((b) => !['arrived', 'in_room'].includes(b.status)).length)}</div>
+            <div className="stat-label">لم يصلوا</div>
           </div>
           <div className="stat">
             <div className="stat-value">{ar(scoped.filter((b) => b.status === 'arrived').length)}</div>
-            <div className="stat-label">وصلوا العيادة</div>
-          </div>
-          <div className="stat">
-            <div className="stat-value">{ar(scoped.filter((b) => ['arrived', 'in_room'].includes(b.status)).length)}</div>
             <div className="stat-label">في الانتظار</div>
           </div>
           <div className="stat">
-            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'pending').length)}</div>
-            <div className="stat-label">قيد التنفيذ</div>
+            <div className="stat-value">{ar(scoped.filter((b) => b.status === 'in_room').length)}</div>
+            <div className="stat-label">في الكشف</div>
           </div>
         </div>
 
