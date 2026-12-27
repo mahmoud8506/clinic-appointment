@@ -186,6 +186,8 @@ export const patientsRepo = {
   async list(options: { search?: string; filter?: 'all' | 'upcoming' | 'none' } = {}): Promise<PatientRow[]> {
     const search = toLatin((options.search ?? '').trim());
     const like = `%${search}%`;
+    // بحث الاسم بيتجاهل فروق الهمزة والتاء المربوطة والياء
+    const likeName = `%${search.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')}%`;
     const filter = options.filter ?? 'all';
     const rows = await q<PatientRow>(`
       SELECT p.*,
@@ -196,8 +198,9 @@ export const patientsRepo = {
         (SELECT COALESCE(SUM(v.price), 0) FROM visits v WHERE v.patient_id = p.id) AS total_revenue
       FROM patients p
       WHERE p.is_active = 1
-        AND (? = '' OR p.name LIKE ? OR p.phone LIKE ? OR p.file_no LIKE ?)
-      ORDER BY p.id DESC`, [search, like, like, like]);
+        AND (? = '' OR p.name LIKE ? OR p.phone LIKE ? OR p.file_no LIKE ?
+             OR replace(replace(replace(replace(replace(p.name, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ة', 'ه'), 'ى', 'ي') LIKE ?)
+      ORDER BY p.id DESC`, [search, like, like, like, likeName]);
     if (filter === 'upcoming') return rows.filter((r) => r.next_date);
     if (filter === 'none') return rows.filter((r) => Number(r.visits_count) === 0 && !r.next_date);
     return rows;
@@ -735,8 +738,8 @@ export const slotsRepo = {
     const dow = parseISO(date).getDay();
     const hours = await hoursRepo.get(dow);
     if (!hours || !hours.is_open) return { open: false, slots: [] as { time: string; booked: number; capacity: number; full: boolean }[] };
-    const vt = await visitTypesRepo.get(visitTypeId);
-    const step = vt?.minutes ?? clinic.exam_minutes;
+    // مدة الزيارة بتيجي من «مدة الكشف» في الإعدادات — هي اللي بتحدد تقطيع الشبكة
+    const step = Math.max(5, Number(clinic.exam_minutes) || 20);
     const capacity = clinic.slot_capacity;
     const periods: Array<[string, string]> = [];
     // الفترة بتتحسب بس لو طرفيها موجودين والنهاية بعد البداية

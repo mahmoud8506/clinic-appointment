@@ -5,6 +5,7 @@ import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
+import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
 import { ar, addDays, clock12, countNoun, longDate, MONTHS, parseISO, shortDate, todayISO, WEEKDAYS } from '../lib/format';
 
 export function TodayPage() {
@@ -89,27 +90,14 @@ export function TodayPage() {
       />
 
       <div className="screen">
-        <div className="ag-month">
-          <button className="ag-arrow" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="الأسبوع التالي"><Icon name="back" size={16} /></button>
-          <button className="btn-plain bold" onClick={() => setMonthOpen(true)}>
-            {MONTHS[parseISO(date).getMonth()]} {ar(parseISO(date).getFullYear())}
-          </button>
-          <button className="ag-arrow" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="الأسبوع السابق"><Icon name="forward" size={16} /></button>
-        </div>
-
-        <div className="ag-days">
-          {week.map((day) => {
-            const active = day === date;
-            const isToday = day === today;
-            return (
-              <button key={day} className={`ag-day ${active ? 'active' : ''} ${isToday && !active ? 'today' : ''}`} onClick={() => setDate(day)}>
-                <span className="ag-day-name">{WEEKDAYS[parseISO(day).getDay()]}</span>
-                <span className="ag-day-num">{ar(parseISO(day).getDate())}</span>
-                <span className="ag-day-count">{countNoun(counts[day] ?? 0, 'موعد', 'موعدين', 'مواعيد', 'موعد')}</span>
-              </button>
-            );
-          })}
-        </div>
+        <DayStrip
+          date={date}
+          weekStart={weekStart}
+          counts={counts}
+          onPick={setDate}
+          onShiftWeek={(days) => setWeekStart(addDays(weekStart, days))}
+          onMonthOpen={() => setMonthOpen(true)}
+        />
 
         {/* اليوم عنوان فوق الشريط، والشريط أربع خلايا بتجمع اليوم كله */}
         <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
@@ -127,11 +115,13 @@ export function TodayPage() {
 
 
         <div className="sect ag-sect">
-          <button className="qic qic-lg" aria-label="قائمة الانتظار" title="قائمة الانتظار" onClick={() => navigate('/queue')}>
-            <Icon name="clipboard" size={18} />
+          <button className="qic qic-lg qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
+            <Icon name="clipboard" size={17} />
+            <span>قائمة الانتظار</span>
           </button>
-          <button className="qic qic-lg" aria-label="حجز موعد جديد" title="حجز موعد جديد" onClick={() => navigate('/booking')}>
-            <Icon name="plus" size={18} />
+          <button className="qic qic-lg qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
+            <Icon name="plus" size={17} />
+            <span>إضافة موعد</span>
           </button>
         </div>
 
@@ -310,56 +300,3 @@ export function QueuePage() {
 }
 
 /** Saturday is the first day of the clinic week. */
-function startOfWeek(iso: string): string {
-  const dow = parseISO(iso).getDay();
-  return addDays(iso, -((dow + 1) % 7));
-}
-
-function MonthGrid({ value, onPick }: { value: string; onPick: (day: string) => void }) {
-  const [anchor, setAnchor] = useState(() => value.slice(0, 7));
-  const [marks, setMarks] = useState<Record<string, number>>({});
-  const first = `${anchor}-01`;
-  const daysInMonth = new Date(parseISO(first).getFullYear(), parseISO(first).getMonth() + 1, 0).getDate();
-  const lead = (parseISO(first).getDay() + 1) % 7;
-  const cells: Array<string | null> = [
-    ...Array.from({ length: lead }, () => null),
-    ...Array.from({ length: daysInMonth }, (_, i) => addDays(first, i)),
-  ];
-
-  useEffect(() => {
-    bookingsRepo.countsBetween(first, addDays(first, daysInMonth - 1)).then(setMarks);
-  }, [first, daysInMonth]);
-
-  const label = `${MONTHS[parseISO(first).getMonth()]} ${ar(parseISO(first).getFullYear())}`;
-
-  return (
-    <div>
-      <div className="row-between" style={{ marginBottom: 10 }}>
-        <button className="icon-btn plain" onClick={() => setAnchor(shiftMonth(anchor, 1))} aria-label="الشهر التالي"><Icon name="forward" size={18} /></button>
-        <span className="bold">{label}</span>
-        <button className="icon-btn plain" onClick={() => setAnchor(shiftMonth(anchor, -1))} aria-label="الشهر السابق"><Icon name="back" size={18} /></button>
-      </div>
-      <div className="monthgrid">
-        {['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map((letter, i) => (
-          <span key={i} className="muted tiny center">{letter}</span>
-        ))}
-        {cells.map((day, i) => (
-          <button
-            key={day ?? `x${i}`}
-            className={`monthcell ${day === value ? 'active' : ''} ${marks[day ?? ''] ? 'has' : ''}`}
-            disabled={!day}
-            onClick={() => day && onPick(day)}
-          >
-            {day ? ar(parseISO(day).getDate()) : ''}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function shiftMonth(anchor: string, delta: number): string {
-  const [y, m] = anchor.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}

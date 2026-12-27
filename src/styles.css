@@ -474,6 +474,9 @@ a { color: inherit; text-decoration: none; }
 .ag-card.st-done { border-inline-start-color: #9e9499; }
 .ag-card.st-cancelled { border-inline-start-color: #c62828; }
 
+/* الأيقونة ومعاها اسمها في وحدة واحدة */
+.qic-label { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px; height: 38px; border-radius: 14px; font-size: 12px; font-weight: 800; }
+.qic-label span { white-space: nowrap; }
 .ag-tools { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .ag-body { min-width: 0; }
 .ag-name { overflow-wrap: anywhere; }

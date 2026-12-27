@@ -3,12 +3,13 @@ import { HeaderActions, useAppOptional } from '../App';
 import { bookingsRepo, clinicRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
 import { STATUS_LABEL, type BookingRow, type Clinic, type LineItem, type Patient, type PatientRow, type VisitType } from '../data/types';
 import { navigate } from '../router';
-import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast } from '../ui/components';
+import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast, Sheet } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView } from '../ui/patient-card';
-import { ar, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
+import { ar, addDays, clock12, longDate, money, shortDate, toLatin, todayISO } from '../lib/format';
+import { DayStrip, MonthGrid, startOfWeek } from '../ui/day-strip';
 
 export function BookingPage({ guest = false }: { guest?: boolean }) {
   const app = useAppOptional();
@@ -22,6 +23,9 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
   const [types, setTypes] = useState<VisitType[]>([]);
   const [typeId, setTypeId] = useState<number | null>(null);
   const [days, setDays] = useState<Array<{ date: string; free: number; total: number }>>([]);
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayISO()));
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [dayCounts, setDayCounts] = useState<Record<string, number>>({});
   const [date, setDate] = useState('');
   const [slots, setSlots] = useState<Array<{ time: string; booked: number; capacity: number; full: boolean }>>([]);
   const [open, setOpen] = useState(true);
@@ -78,12 +82,17 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
   }, [typeId]);
 
   useEffect(() => {
+    bookingsRepo.countsBetween(weekStart, addDays(weekStart, 6)).then(setDayCounts);
+  }, [weekStart, date]);
+
+  useEffect(() => {
     if (!date || !typeId) return;
     (async () => {
       const result = await slotsRepo.forDate(date, typeId);
       setOpen(result.open);
       setSlots(result.slots);
       setTime(result.slots.find((slot) => !slot.full)?.time ?? '');
+      setWeekStart(startOfWeek(date));
     })();
   }, [date, typeId]);
 
@@ -228,32 +237,16 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
           ))}
         </div>
 
-        {types.length > 0 && days.length === 0 ? (
-          <div className="notice" style={{ marginTop: 12 }}>
-            <Icon name="alert" size={16} />
-            لا توجد أيام فيها مواعيد متاحة خلال الشهر القادم. تواصلي مع العيادة — الغالب أن ساعات العمل غير محددة أو كل المواعيد محجوزة.
-          </div>
-        ) : null}
-
-        <SectionTitle meta={`${ar(days.length)} يوم`}>التاريخ المتاح</SectionTitle>
-        <div className="row" style={{ gap: 8, justifyContent: 'flex-start' }}>
-          {days.map((day) => (
-            <button
-              key={day.date}
-              className="card clickable"
-              style={{
-                flex: 1, padding: '10px 6px', borderRadius: 18, textAlign: 'center',
-                background: date === day.date ? 'var(--rose)' : '#fff',
-                color: date === day.date ? '#fff' : 'var(--ink)',
-                border: `1px solid ${date === day.date ? 'var(--rose)' : 'var(--border)'}`,
-              }}
-              onClick={() => setDate(day.date)}
-            >
-              <div className="small" style={{ opacity: 0.85 }}>{longDate(day.date).split(' ')[0]}</div>
-              <div className="bold">{shortDate(day.date)}</div>
-            </button>
-          ))}
-        </div>
+        <SectionTitle>التاريخ المتاح</SectionTitle>
+        {/* نفس شريط صفحة المواعيد: الشهر فوق، والأسبوع تحته */}
+        <DayStrip
+          date={date}
+          weekStart={weekStart}
+          counts={dayCounts}
+          onPick={setDate}
+          onShiftWeek={(step) => setWeekStart(addDays(weekStart, step))}
+          onMonthOpen={() => setMonthOpen(true)}
+        />
 
         <SectionTitle meta={open ? (freeCount ? `${ar(freeCount)} متاحة` : 'لا يوجد متاح') : 'مغلق'}>الوقت المناسب</SectionTitle>
         {open ? (
@@ -309,6 +302,9 @@ export function BookingPage({ guest = false }: { guest?: boolean }) {
           الحجز ياخد رقم دور بالتسلسل يوم الحضور، والميعاد المكتمل يظهر مقفول.
         </div>
       </div>
+      <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
+        <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />
+      </Sheet>
     </div>
   );
 }
