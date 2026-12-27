@@ -591,3 +591,10 @@ a { color: inherit; text-decoration: none; }
   .day-acts .qic-print { width: 34px; height: 34px; }
   .remind-row { height: 42px; font-size: 11.5px; }
 }
+
+/* على أضيق الشاشات: العنوان والتاريخ بياخدوا سطر كامل، والأيقونات سطر تحته بحجمها */
+@media (max-width: 360px) {
+  .ag-hero-top { flex-wrap: wrap; row-gap: 8px; }
+  .ag-head-text { flex: 1 1 100%; order: 1; }
+  .ag-head-side { order: 2; margin-inline-start: auto; }
+}

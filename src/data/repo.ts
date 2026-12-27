@@ -260,8 +260,20 @@ export const patientsRepo = {
       if (clash.length) throw new Error('رقم الملف ده مستخدم في ملف تاني — اختر رقماً غيره');
       await run('UPDATE patients SET file_no = ? WHERE id = ?', [wanted, id]);
     }
+    const nextPhone = patch.phone?.replace(/\s/g, '');
     await run('UPDATE patients SET name = COALESCE(?, name), phone = COALESCE(?, phone), birth_year = ?, notes = COALESCE(?, notes) WHERE id = ?',
-      [patch.name ?? null, patch.phone?.replace(/\s/g, '') ?? null, patch.birth_year ?? null, patch.notes ?? null, id]);
+      [patch.name ?? null, nextPhone ?? null, patch.birth_year ?? null, patch.notes ?? null, id]);
+
+    // اسم المستخدم بتاعها هو موبايلها: بيتغير معاه، والباسورد زي ما هو.
+    if (nextPhone) {
+      const login = await q<{ id: number; username: string }>('SELECT id, username FROM users WHERE patient_id = ?', [id]);
+      const mine = login[0];
+      if (mine && mine.username !== nextPhone) {
+        const clash = await q<{ id: number }>('SELECT id FROM users WHERE username = ? AND id != ?', [nextPhone, mine.id]);
+        if (clash.length) throw new Error('الرقم ده مستخدم في حساب تاني — اختاري رقماً غيره');
+        await run('UPDATE users SET username = ? WHERE id = ?', [nextPhone, mine.id]);
+      }
+    }
   },
   async remove(id: number): Promise<void> {
     await run('UPDATE patients SET is_active = 0 WHERE id = ?', [id]);

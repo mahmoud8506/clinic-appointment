@@ -366,7 +366,7 @@ export function PatientFilePage({ id }: { id: number }) {
       <Sheet open={menu} onClose={() => setMenu(false)} title="خيارات الملف">
         <div className="stack">
           {canEditFile ? <Button variant="ghost" block onClick={() => { setMenu(false); setEditOpen(true); }}>تعديل الملف</Button> : null}
-          <Button variant="ghost" block onClick={() => { setMenu(false); navigate('/booking'); }}>حجز موعد جديد</Button>
+          <Button variant="ghost" block onClick={() => { setMenu(false); navigate(`/booking/${patient?.id ?? 0}`); }}>حجز موعد جديد</Button>
           {canEditFile ? <Button variant="ghost" block onClick={async () => {
             await patientsRepo.remove(patient.id);
             setMenu(false);

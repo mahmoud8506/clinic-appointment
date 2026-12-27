@@ -123,7 +123,7 @@ function renderRoute(route: string): ReactNode {
     case 'queue': return <QueuePage />;
     case 'patients': return <PatientsPage />;
     case 'patient': return <PatientFilePage id={id} />;
-    case 'booking': return <BookingPage />;
+    case 'booking': return <BookingPage patient={Number(parts[1] ?? 0) || undefined} />;
     case 'pass': return <PassPage id={id} />;
     case 'doctors': return <DoctorsPage />;
     case 'team': return <TeamPage />;

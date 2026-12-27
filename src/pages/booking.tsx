@@ -12,7 +12,7 @@ import { ar, addDays, clock12, longDate, money, shortDate, toLatin, todayISO } f
 import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
-export function BookingPage({ guest = false }: { guest?: boolean }) {
+export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; patient?: number }) {
   const app = useAppOptional();
   const session = app?.session ?? null;
   const isPatient = session?.role === 'patient';
