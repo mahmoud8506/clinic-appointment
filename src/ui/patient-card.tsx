@@ -113,7 +113,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
 
   const boxY = 1044;
   if (next) {
-    const boxH = next.status && next.ref ? 300 : next.status || next.ref ? 250 : 196;
+    const boxH = next.ref ? 250 : 196;
     ctx.fillStyle = '#fdf2f7';
     ctx.beginPath();
     roundRect(ctx, 70, boxY, W - 140, boxH, 32);
@@ -124,16 +124,13 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     ctx.font = font(34, 800);
     ctx.fillText('موعدك القادم', W / 2, by);
     by += 58;
+    // الحالة جنب نوع الزيارة على نفس السطر — مش تحت التاريخ
     ctx.fillStyle = ink;
-    fitText(ctx, next.visit_name, W / 2, by, W - 180, 42, 800);
+    const headline = next.status ? `${next.visit_name} · ${next.status}` : next.visit_name;
+    fitText(ctx, headline, W / 2, by, W - 180, 42, 800);
     by += 56;
     ctx.fillStyle = rose;
     fitText(ctx, `${longDate(next.date)} · ${clock12(next.time)}`.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), W / 2, by, W - 180, 36, 700);
-    if (next.status) {
-      by += 50;
-      ctx.fillStyle = plum;
-      fitText(ctx, next.status, W / 2, by, W - 200, 30, 700);
-    }
     if (next.ref) {
       by += 48;
       ctx.fillStyle = muted;
