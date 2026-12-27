@@ -52,7 +52,7 @@ export function DayStrip({
 }
 
 /** شبكة الشهر لاختيار يوم بعيد. */
-export function MonthGrid({ value, onPick }: { value: string; onPick: (day: string) => void }) {
+export function MonthGrid({ value, onPick, marked }: { value: string; onPick: (day: string) => void; marked?: string[] }) {
   const [anchor, setAnchor] = useState(() => value.slice(0, 7));
   const [marks, setMarks] = useState<Record<string, number>>({});
   const first = `${anchor}-01`;
@@ -64,8 +64,11 @@ export function MonthGrid({ value, onPick }: { value: string; onPick: (day: stri
   ];
 
   useEffect(() => {
+    if (marked) return;
     bookingsRepo.countsBetween(first, addDays(first, daysInMonth - 1)).then(setMarks);
-  }, [first, daysInMonth]);
+  }, [first, daysInMonth, marked]);
+  /** صفحة «مواعيدي» بتعلّم الأيام اللي فيها مواعيد شخصية بنقطة، مش بعدد. */
+  const shownMarks = marked ? Object.fromEntries(marked.map((day) => [day, 1])) : marks;
 
   const label = `${MONTHS[parseISO(first).getMonth()]} ${ar(parseISO(first).getFullYear())}`;
   const shift = (delta: number) => {

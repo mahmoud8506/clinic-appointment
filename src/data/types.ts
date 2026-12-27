@@ -173,3 +173,13 @@ export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'mut
   done: 'muted',
   cancelled: 'muted',
 };
+
+/** موعد شخصي للطبيب — مش حجز عيادة، ومش داخل في أي عدّاد. */
+export interface PersonalEventRow {
+  id: number;
+  title: string;
+  date: string;
+  time: string;
+  note: string;
+  created_at: string;
+}

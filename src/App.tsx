@@ -22,6 +22,8 @@ import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPag
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
 import { ScanPage } from './pages/scan';
+import { UpcomingPage } from './pages/upcoming';
+import { MySchedulePage } from './pages/my-schedule';
 import { PermissionsPage } from './pages/permissions';
 
 export interface AppState {
@@ -134,6 +136,8 @@ function renderRoute(route: string): ReactNode {
     case 'portal': return <PortalPage />;
     case 'permissions': return <PermissionsPage />;
     case 'scan': return <ScanPage />;
+    case 'upcoming': return <UpcomingPage />;
+    case 'my-schedule': return <MySchedulePage />;
     default: return <DashboardPage />;
   }
 }

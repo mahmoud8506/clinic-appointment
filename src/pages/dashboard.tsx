@@ -14,6 +14,9 @@ const shortcuts: Array<{ icon: IconName; label: string; to: string; tone: 'rose'
   { icon: 'users', label: 'ملف المرضى', to: '/patients', tone: 'rose', page: 'patients' },
   { icon: 'settings', label: 'الإعدادات', to: '/settings', tone: 'plum', page: 'settings' },
   { icon: 'chart', label: 'إيراد العيادة', to: '/revenue', tone: 'green', page: 'revenue' },
+  // الاتنين دول تحت الأربعة المعتمدين، من غير ما نغيّر ترتيبهم
+  { icon: 'calendar', label: 'مواعيد العيادة القادمة', to: '/upcoming', tone: 'plum', page: 'upcoming' },
+  { icon: 'clock', label: 'مواعيدي', to: '/my-schedule', tone: 'rose', page: 'myschedule' },
 ];
 
 export function DashboardPage() {

@@ -20,7 +20,9 @@ export type PageId =
   | 'settings'
   | 'permissions'
   | 'scan'
-  | 'prices';
+  | 'prices'
+  | 'upcoming'
+  | 'myschedule';
 
 export interface PageDef {
   id: PageId;
@@ -42,6 +44,8 @@ export const PAGES: PageDef[] = [
   { id: 'permissions', label: 'الصلاحيات' },
   { id: 'scan', label: 'مسح كود الكارت' },
   { id: 'prices', label: 'الأسعار والبنود', note: 'سعر كل نوع زيارة، وإضافة أو تعديل بند على الحجز' },
+  { id: 'upcoming', label: 'مواعيد العيادة القادمة', note: 'كل الحجوزات الجاية وحالتها' },
+  { id: 'myschedule', label: 'مواعيدي', note: 'مواعيد الطبيب الشخصية — أسبوع وشهر' },
 ];
 
 export type PermRole = 'doctor' | 'secretary';
@@ -82,6 +86,8 @@ export const DEFAULT_PERMS: Record<PermRole, Record<PageId, Perm>> = {
     permissions: { view: 0, hide: 1, add: 0, edit: 0 },
     scan: { view: 1, hide: 0, add: 1, edit: 0 },
     prices: { view: 0, hide: 1, add: 0, edit: 0 },
+    upcoming: { view: 1, hide: 0, add: 0, edit: 0 },
+    myschedule: { view: 0, hide: 1, add: 0, edit: 0 },
   },
 };
 
@@ -109,6 +115,10 @@ export function pageOfRoute(head: string): PageId {
       return 'permissions';
     case 'scan':
       return 'scan';
+    case 'upcoming':
+      return 'upcoming';
+    case 'my-schedule':
+      return 'myschedule';
     case 'settings':
     case 'settings-hours':
     case 'settings-clinic':

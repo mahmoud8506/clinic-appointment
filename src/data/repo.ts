@@ -2,7 +2,7 @@ import { getDriver } from './db';
 import type { SqlValue } from './driver';
 import {
   type Booking, type BookingRow, type BookingStatus, type Clinic, type Doctor, type LineItem,
-  type Patient, type PatientRow, type Service, type User, type VisitRow, type VisitType, type WorkHours,
+  type Patient, type PatientRow, type PersonalEventRow, type Service, type User, type VisitRow, type VisitType, type WorkHours,
 } from './types';
 import { DEFAULT_PERMS, type PageId, type Perm, type PermRole } from '../lib/permissions';
 import { addDays, isoOf, minutesOf, nowClock, parseISO, stamp, timeOf, toLatin, todayISO } from '../lib/format';
@@ -539,6 +539,16 @@ export const bookingsRepo = {
     });
     if (actor) await auditRepo.add(actor, 'ترتيب قائمة الانتظار', 'booking', date, `${orderedIds.length} في الطابور`);
   },
+  /** كل الحجوزات الجاية (من النهاردة لأدام) بحالتها — صفحة «مواعيد العيادة القادمة». */
+  async upcoming(days = 30): Promise<BookingRow[]> {
+    const from = todayISO();
+    const to = addDays(from, days);
+    return q<BookingRow>(`
+      SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
+      FROM bookings b JOIN patients p ON p.id = b.patient_id JOIN visit_types v ON v.id = b.visit_type_id
+      WHERE b.date >= ? AND b.date <= ? AND b.status IN ('pending','booked','arrived','in_room')
+      ORDER BY b.date, b.time, b.id`, [from, to]);
+  },
   async queueOf(date: string): Promise<BookingRow[]> {
     return q<BookingRow>(`
       SELECT b.*, p.name AS patient_name, p.phone AS patient_phone, p.file_no, v.name AS visit_name
@@ -749,6 +759,43 @@ export const permissionsRepo = {
   },
   async reset(role: PermRole): Promise<void> {
     await run('DELETE FROM page_permissions WHERE role = ?', [role]);
+  },
+};
+
+/**
+ * مواعيد الطبيب الشخصية. جدول مستقل تماماً: مش بيلمس الحجوزات ولا السعة
+ * ولا العدادات — الطبيب بيسجل مشاغله (مؤتمر، عملية، مشوار) بشكل أسبوع وشهر.
+ */
+export const personalRepo = {
+  async between(from: string, to: string): Promise<PersonalEventRow[]> {
+    return q<PersonalEventRow>('SELECT * FROM personal_events WHERE date >= ? AND date <= ? ORDER BY date, time, id', [from, to]);
+  },
+  async on(date: string): Promise<PersonalEventRow[]> {
+    return q<PersonalEventRow>('SELECT * FROM personal_events WHERE date = ? ORDER BY time, id', [date]);
+  },
+  async create(input: { title: string; date: string; time: string; note?: string }): Promise<number> {
+    const title = input.title.trim();
+    if (!title) throw new Error('اكتب عنوان الموعد');
+    if (!input.date) throw new Error('اختر اليوم');
+    if (!input.time) throw new Error('اختر الوقت');
+    await run('INSERT INTO personal_events (title, date, time, note, created_at) VALUES (?, ?, ?, ?, ?)',
+      [title, input.date, input.time, (input.note ?? '').trim(), stamp()]);
+    const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
+    return Number(rows[0]?.id ?? 0);
+  },
+  async update(id: number, input: { title: string; date: string; time: string; note?: string }): Promise<void> {
+    const title = input.title.trim();
+    if (!title) throw new Error('اكتب عنوان الموعد');
+    await run('UPDATE personal_events SET title = ?, date = ?, time = ?, note = ? WHERE id = ?',
+      [title, input.date, input.time, (input.note ?? '').trim(), id]);
+  },
+  async remove(id: number): Promise<void> {
+    await run('DELETE FROM personal_events WHERE id = ?', [id]);
+  },
+  /** الأيام اللي فيها مواعيد، عشان الشهر يبان عليه اللي مشغول. */
+  async daysWithEvents(from: string, to: string): Promise<string[]> {
+    const rows = await q<{ date: string }>('SELECT DISTINCT date FROM personal_events WHERE date >= ? AND date <= ?', [from, to]);
+    return rows.map((row) => row.date);
   },
 };
 
