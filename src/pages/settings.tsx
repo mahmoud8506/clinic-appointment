@@ -102,10 +102,8 @@ export function SettingsPage() {
 }
 
 export function HoursPage() {
-  const { clinic, refreshClinic } = useApp();
+  const { refreshClinic } = useApp();
   const [hours, setHours] = useState<WorkHours[]>([]);
-  const [exam, setExam] = useState(clinic.exam_minutes);
-  const [capacity, setCapacity] = useState(clinic.slot_capacity);
   const toast = useToast();
 
   useEffect(() => { hoursRepo.list().then(setHours); }, []);
@@ -121,24 +119,6 @@ export function HoursPage() {
             await hoursRepo.update(day.dow, day);
           }}
         />
-        <SectionTitle>المواعيد</SectionTitle>
-        <Card>
-          <div className="row-between">
-            <div>
-              <div className="bold">مدة الكشف</div>
-              <div className="muted small">مدة الموعد — هي اللي بتقسّم أوقات الحجز، وبتتطبق على كل نوع زيارة لسه ملوش مدة خاصة</div>
-            </div>
-            <Stepper value={exam} onChange={setExam} min={5} max={120} suffix="دقيقة" />
-          </div>
-          <div className="divider" />
-          <div className="row-between">
-            <div>
-              <div className="bold">سعة الموعد</div>
-              <div className="muted small">عدد المرضى في نفس الوقت</div>
-            </div>
-            <Stepper value={capacity} onChange={setCapacity} min={1} max={10} suffix={nounAr(capacity, 'مريض', 'مريضين', 'مرضى', 'مريض')} />
-          </div>
-        </Card>
         <div style={{ marginTop: 16 }}>
           <Button block onClick={async () => {
             const problems = hoursProblems(hours);
@@ -148,7 +128,6 @@ export function HoursPage() {
               return;
             }
             for (const day of hours) await hoursRepo.update(day.dow, day);
-            await clinicRepo.update({ exam_minutes: exam, slot_capacity: capacity });
             await refreshClinic();
             toast('تم حفظ التعديلات');
           }}>حفظ التعديلات</Button>
@@ -210,8 +189,6 @@ export function ClinicInfoPage() {
 export function BookingSettingsPage() {
   const { clinic, refreshClinic } = useApp();
   const [doorOpen, setDoorOpen] = useState(false);
-  const [exam, setExam] = useState(clinic.exam_minutes);
-  const [capacity, setCapacity] = useState(clinic.slot_capacity);
   const [template, setTemplate] = useState(clinic.whatsapp_template);
   const [reminder, setReminder] = useState(clinic.whatsapp_reminder ?? '');
   const [address, setAddress] = useState(clinic.address ?? '');
@@ -503,7 +480,7 @@ export function BackupPage() {
             await backupsRepo.save(file);
             await loadCopies();
             toast('تم عمل نسخة');
-          }}><Icon name="download" size={16} />النسخ الآن</Button>
+          }}><Icon name="download" size={16} />نسخة احتياطية الآن</Button>
           <div className="muted tiny" style={{ marginTop: 8 }}>
             بيتحفظ آخر ٥ نسخ، والأقدم بيتشال لوحده. النسخة اليومية بتتعمل أول ما تفتح التطبيق في اليوم.
           </div>

@@ -19,6 +19,7 @@ import { PatientsPage, PatientFilePage } from './pages/patients';
 import { BookingPage, PassPage } from './pages/booking';
 import { DoctorsPage, TeamPage } from './pages/team';
 import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage } from './pages/settings';
+import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
 import { PortalPage } from './pages/portal';
 import { ScanPage } from './pages/scan';
@@ -138,6 +139,7 @@ function renderRoute(route: string): ReactNode {
     case 'scan': return <ScanPage />;
     case 'upcoming': return <UpcomingPage />;
     case 'my-schedule': return <MySchedulePage />;
+    case 'print-day': return <PrintDayPage date={parts[1]} />;
     default: return <DashboardPage />;
   }
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { bookingsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
+import { auditRepo, bookingsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
@@ -37,6 +37,9 @@ export function TodayPage() {
   const [editNotes, setEditNotes] = useState('');
   const [editSlots, setEditSlots] = useState<Array<{ time: string; booked: number; capacity: number; full: boolean }>>([]);
   const [saving, setSaving] = useState(false);
+  // تذكير مواعيد بكرة: الرسالة بتتفتح في واتساب وهو اللي يبعتها
+  const [tomorrowRows, setTomorrowRows] = useState<BookingRow[]>([]);
+  const [remindOpen, setRemindOpen] = useState(false);
   const canEdit = can('today', 'edit');
   const toast = useToast();
 
@@ -54,6 +57,28 @@ export function TodayPage() {
   useEffect(() => {
     visitTypesRepo.list().then((rows) => setTypes(rows.map((row) => ({ id: row.id, name: row.name, minutes: row.minutes }))));
   }, []);
+
+  useEffect(() => {
+    bookingsRepo.byDate(addDays(today, 1)).then((rows) => setTomorrowRows(rows.filter((row) => row.status !== 'cancelled')));
+  }, [today, bookings.length]);
+
+  /** نص التذكير من القالب اللي في «الحجز والتواصل»، بنفس رموز {الاسم} و{الوقت}. */
+  function reminderMessage(row: BookingRow): string {
+    return (clinic.whatsapp_reminder || '')
+      .split('{الاسم}').join(row.patient_name)
+      .split('{اليوم}').join(longDate(row.date))
+      .split('{الوقت}').join(clock12(row.time))
+      .split('{الساعة}').join(clock12(row.time))
+      .split('{الرقم}').join(row.ref);
+  }
+
+  async function sendReminder(row: BookingRow) {
+    const message = reminderMessage(row);
+    if (!message.trim()) { toast('اكتب رسالة التذكير من «الحجز والتواصل» الأول'); return; }
+    openWhatsApp(row.patient_phone ?? '', message);
+    await auditRepo.add(session?.name || 'staff', 'إرسال تذكير واتساب', 'booking', String(row.id), `${row.patient_name} · ${row.date}`);
+    toast('الرسالة اتفتحت في واتساب');
+  }
 
   useEffect(() => {
     if (!edit) return;
@@ -220,6 +245,19 @@ export function TodayPage() {
           </button>
         </div>
 
+        <div className="sect ag-sect">
+          {tomorrowRows.length ? (
+            <button className="qic qic-lg qic-label" aria-label="تذكير مواعيد بكرة" onClick={() => setRemindOpen(true)}>
+              <Icon name="whatsapp" size={17} />
+              <span>تذكير بكرة ({ar(tomorrowRows.length)})</span>
+            </button>
+          ) : null}
+          <button className="qic qic-lg qic-label" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
+            <Icon name="file" size={17} />
+            <span>طباعة الجدول</span>
+          </button>
+        </div>
+
         <div className="ag-list">
           {shown.map((booking) => {
             const arrived = ['arrived', 'in_room', 'done'].includes(booking.status);
@@ -308,6 +346,24 @@ export function TodayPage() {
             </div>
             <Field label="ملاحظات (اختياري)" value={editNotes} onChange={setEditNotes} placeholder="مثال: أول زيارة" />
             <Button block onClick={saveEdit} disabled={saving || !editTime}>{saving ? 'جارٍ الحفظ…' : 'حفظ التعديل'}</Button>
+          </div>
+        </Sheet>
+
+        <Sheet open={remindOpen} onClose={() => setRemindOpen(false)} title="تذكير مواعيد بكرة">
+          <div className="stack">
+            <div className="muted small">
+              {longDate(addDays(today, 1))} · {ar(tomorrowRows.length)} موعد. الرسالة بتتفتح في واتساب وانت اللي تبعتها.
+            </div>
+            {tomorrowRows.map((row) => (
+              <div key={row.id} className="row-between" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+                <div>
+                  <div className="bold small">{row.patient_name}</div>
+                  <div className="muted tiny">{clock12(row.time)} · {row.visit_name}</div>
+                </div>
+                <button className="btn-plain bold" onClick={() => sendReminder(row)}>إرسال</button>
+              </div>
+            ))}
+            {tomorrowRows.length === 0 ? <div className="muted small center">مفيش مواعيد بكرة</div> : null}
           </div>
         </Sheet>
 

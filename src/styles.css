@@ -508,3 +508,21 @@ a { color: inherit; text-decoration: none; }
 .fab-start { left: 18px; right: auto; }
 /* صف حروف الأسبوع فوق شبكة الشهر لازم يبان كامل */
 .monthgrid > .tiny { line-height: 1.6; padding-bottom: 2px; }
+
+/* صفحة طباعة جدول اليوم: ورقة بيضاء، من غير أزرار ولا ألوان */
+.print-page { max-width: 760px; margin: 0 auto; padding: 22px 18px; background: #fff; }
+.print-head { text-align: center; margin-bottom: 14px; }
+.print-clinic { font-size: 20px; font-weight: 800; }
+.print-date { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.print-count { font-size: 13px; font-weight: 700; margin-top: 6px; }
+.print-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.print-table th, .print-table td { border: 1px solid #8a8a8a; padding: 6px 8px; text-align: start; }
+.print-table th { background: #f1f1f1; font-weight: 800; }
+.print-empty { text-align: center; padding: 22px; color: var(--muted); }
+.print-foot { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+@media print {
+  .no-print, .hdr, .fab, .tabbar, .screen > .sect { display: none !important; }
+  body { background: #fff !important; }
+  .print-page { padding: 0; max-width: none; }
+  .print-table th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
