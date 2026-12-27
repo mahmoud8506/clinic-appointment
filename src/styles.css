@@ -421,7 +421,10 @@ a { color: inherit; text-decoration: none; }
 .fab-square { width: 46px; height: 46px; padding: 0; border-radius: 16px; display: grid; place-items: center; }
 
 /* one look for every page: the same card, radius, spacing and type sizes */
-.shortcut-tile { display: grid; align-items: center; min-height: 92px; }
+.shortcut-tile { display: grid; align-items: center; min-height: 96px; }
+/* كل أيقونة في الصف بنفس المقاس بالظبط، والصف كله بنفس العرض والطول */
+.shortcut-tile > div { width: 100%; }
+.shortcut-tile svg { width: 22px; height: 22px; }
 .shortcut-label { font-size: 12.5px; text-align: center; white-space: nowrap; }
 
 /* the day's numbers sit in the page body, in the same tiles the header used to carry */
