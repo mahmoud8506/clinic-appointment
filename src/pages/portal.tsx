@@ -5,7 +5,7 @@ import { STATUS_LABEL, type BookingRow, type Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { PatientCardView } from '../ui/patient-card';
+import { PatientCardView, buildCardCanvas, downloadCard } from '../ui/patient-card';
 import { addDays, ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate, todayISO } from '../lib/format';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
@@ -15,6 +15,8 @@ export function PortalPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [reminder, setReminder] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -76,24 +78,54 @@ export function PortalPage() {
               <span style={{ opacity: 0.9, fontWeight: 700 }}>موعدك القادم</span>
               <span className="chip" dir="ltr" style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}>{next.ref}</span>
             </div>
-            <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{next.visit_name}</div>
+            <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
+              <span style={{ fontSize: 22, fontWeight: 800 }}>{next.visit_name}</span>
+              <span className="chip" style={{ background: 'rgba(255,255,255,0.22)', color: '#fff' }}>
+                {next.status === 'pending' ? 'قيد التنفيذ' : 'تم تأكيد الحجز'}
+              </span>
+            </div>
             <div style={{ opacity: 0.92, marginBottom: 14 }}>{longDate(next.date)} · {clock12(next.time)}</div>
             {queuePos ? <div style={{ marginBottom: 10, fontWeight: 800 }}>دورك {ar(queuePos)}</div> : null}
+            {patient ? (
+              <div style={{ background: '#fff', borderRadius: 18, padding: 8, marginTop: 4 }}>
+                <PatientCardView
+                  plain
+                  clinic={clinic}
+                  patient={patient}
+                  next={{
+                    visit_name: next.visit_name,
+                    date: next.date,
+                    time: next.time,
+                    ref: next.ref,
+                    status: STATUS_LABEL[next.status],
+                  }}
+                />
+              </div>
+            ) : null}
+            <div className="row" style={{ gap: 10, marginTop: 12, justifyContent: 'center' }}>
+              <button className="icon-btn" aria-label="تنزيل الكارت" onClick={async () => {
+                if (!patient) return;
+                try {
+                  const canvas = await buildCardCanvas(clinic, patient, {
+                    visit_name: next.visit_name, date: next.date, time: next.time, ref: next.ref,
+                    status: STATUS_LABEL[next.status],
+                  });
+                  await downloadCard(canvas, patient);
+                  toast('تم تنزيل الكارت');
+                } catch (err) { toast((err as Error).message); }
+              }}><Icon name="download" size={18} /></button>
+              <button className="icon-btn" aria-label="تعديل الموعد" onClick={() => setMoveOpen(true)}>
+                <Icon name="calendar" size={18} />
+              </button>
+              <button className="icon-btn danger" aria-label="حذف الموعد" onClick={() => setDeleteOpen(true)}>
+                <Icon name="trash" size={18} />
+              </button>
+            </div>
             {next.date === today && !next.queue_no ? (
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 10 }}>
                 <Button block onClick={arrived}>وصلت العيادة</Button>
               </div>
             ) : null}
-            {/* الكارت والتصرفات جوه الزيارة نفسها — الضغط على الموعد بيفتحها */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => navigate(`/pass/${next.id}`)}
-              onKeyDown={(event) => { if (event.key === 'Enter') navigate(`/pass/${next.id}`); }}
-              style={{ marginTop: 10, padding: '10px 12px', borderRadius: 14, background: 'rgba(255,255,255,0.16)', fontWeight: 700, textAlign: 'center' }}
-            >
-              افتحي الزيارة — الكارت والتنزيل والتغيير والحذف
-            </div>
           </div>
         ) : (
           <Card className="center">
@@ -147,6 +179,25 @@ export function PortalPage() {
           ) : null}
         </div>
       </div>
+
+      <Sheet open={deleteOpen} onClose={() => setDeleteOpen(false)} title="حذف الموعد">
+        <div className="stack">
+          <div className="muted small">{next ? `${next.visit_name} · ${longDate(next.date)} · ${clock12(next.time)} · ${next.ref}` : ''}</div>
+          <div className="notice"><Icon name="alert" size={16} />الحذف بيلغي الحجز ويفضّي الوقت لحد تاني.</div>
+          <Button block onClick={async () => {
+            if (!next) return;
+            await bookingsRepo.cancel(next.id);
+            setDeleteOpen(false);
+            toast('تم حذف الموعد');
+            await load();
+          }}>احذفي الموعد</Button>
+          <Button variant="ghost" block onClick={() => setDeleteOpen(false)}>رجوع</Button>
+        </div>
+      </Sheet>
+
+      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تعديل الموعد">
+        {next ? <MoveBooking booking={next} onDone={async () => { setMoveOpen(false); await load(); }} /> : null}
+      </Sheet>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="تغيير كلمة السر">
         <ChangePassword onSaved={() => { setPasswordOpen(false); toast('تم تغيير كلمة السر'); }} />

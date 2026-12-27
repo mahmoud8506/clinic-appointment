@@ -300,7 +300,7 @@ export async function shareCard(canvas: HTMLCanvasElement, patient: Patient, cap
 }
 
 /** On-screen preview of the same drawing, at screen size. */
-export function PatientCardView({ clinic, patient, next }: { clinic: Clinic; patient: Patient; next: CardBooking | null }) {
+export function PatientCardView({ clinic, patient, next, plain = false }: { clinic: Clinic; patient: Patient; next: CardBooking | null; plain?: boolean }) {
   const [src, setSrc] = useState('');
   const toast = useToast();
 
@@ -331,8 +331,8 @@ export function PatientCardView({ clinic, patient, next }: { clinic: Clinic; pat
 
   return (
     <div className="stack">
-      {src ? <img src={src} alt="كارت المريضة" style={{ width: '100%', borderRadius: 18, border: '1px solid var(--line)' }} /> : null}
-      <div className="row" style={{ gap: 8 }}>
+      {src ? <img src={src} alt="كارت المريضة" style={{ width: '100%', borderRadius: 18, border: plain ? 'none' : '1px solid var(--line)' }} /> : null}
+      {plain ? null : <div className="row" style={{ gap: 8 }}>
         <Button variant="ghost" block className="btn-sm" onClick={() => withCanvas((canvas) => downloadCard(canvas, patient))}>
           <Icon name="download" size={16} />تنزيل الكارت
         </Button>
@@ -342,7 +342,7 @@ export function PatientCardView({ clinic, patient, next }: { clinic: Clinic; pat
         })}>
           <Icon name="whatsapp" size={16} />إرسال واتساب
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }
