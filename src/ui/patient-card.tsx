@@ -57,8 +57,19 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   const logoSize = 168;
   const logoX = W - 64 - logoSize;
   const logoY = (band - logoSize) / 2;
+  // عرض بيل رقم الحجز بيتقاس قبل النص عشان النص يبدأ بعده
+  let refPillWidth = 0;
+  if (next?.ref) {
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.font = font(64, 800);
+    refPillWidth = ctx.measureText(next.ref.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))).width + 64;
+    ctx.restore();
+  }
   const textRight = logoX - 40;
-  const textWidth = textRight - 64;
+  // النص بيمنع نفسه من إنه يدخل تحت بيل رقم الحجز
+  const textLeft = refPillWidth ? 56 + refPillWidth + 28 : 64;
+  const textWidth = Math.max(220, textRight - textLeft);
 
   const logoImg = clinic.logo ? await loadImage(clinic.logo).catch(() => null) : null;
   if (logoImg) {
@@ -71,6 +82,25 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   } else {
     drawInitial(ctx, clinic, logoX, logoY, logoSize);
   }
+
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffffff';
+  let headY = 150;
+  for (const line of wrapLines(ctx, clinic.name || 'عيادة', textWidth, 46, 3, 800)) {
+    fitText(ctx, line, textRight, headY, textWidth, 46, 800);
+    headY += 54;
+  }
+  const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
+  if (doctorLine) {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    headY += 4;
+    for (const line of wrapLines(ctx, doctorLine, textWidth, 32, 2, 700)) {
+      fitText(ctx, line, textRight, headY, textWidth, 32, 700);
+      headY += 40;
+    }
+  }
+  ctx.textAlign = 'center';
 
   // رقم الحجز في هيدر الكارت: كبير وواضح، والاستقبال بيقراه من بعيد
   if (next?.ref) {
@@ -95,24 +125,6 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     ctx.restore();
   }
 
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#ffffff';
-  let headY = 150;
-  for (const line of wrapLines(ctx, clinic.name || 'عيادة', textWidth, 46, 3, 800)) {
-    fitText(ctx, line, textRight, headY, textWidth, 46, 800);
-    headY += 54;
-  }
-  const doctorLine = `${clinic.doctor_title} ${clinic.doctor_name}`.trim();
-  if (doctorLine) {
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    headY += 4;
-    for (const line of wrapLines(ctx, doctorLine, textWidth, 32, 2, 700)) {
-      fitText(ctx, line, textRight, headY, textWidth, 32, 700);
-      headY += 40;
-    }
-  }
-  ctx.textAlign = 'center';
 
   // body — no label line: the name leads the card
   ctx.fillStyle = ink;
