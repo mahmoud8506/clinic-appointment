@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
 import { buildCardCanvas, cardStatus, shareCard } from '../ui/patient-card';
+import { DayActionsRow } from '../ui/day-actions';
 import { fillMessage } from '../lib/message';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
@@ -349,26 +350,8 @@ export function TodayPage() {
           onMonthOpen={() => setMonthOpen(true)}
         />
 
-        {/* سطر اليوم: العدد على طرف، و«قائمة الانتظار» و«إضافة موعد» على الطرف التاني */}
-        <div className="day-row">
-          <div className="day-total">اليوم <b>{ar(dayTotal)}</b></div>
-          <div className="day-acts">
-            <button className="qic qic-label" aria-label="قائمة الانتظار" onClick={() => navigate('/queue')}>
-              <Icon name="clipboard" size={17} />
-              <span>قائمة الانتظار</span>
-            </button>
-            <button className="qic qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
-              <Icon name="plus" size={17} />
-              <span>إضافة موعد</span>
-            </button>
-            <button className="qic qic-print" aria-label="مسح الكارت" onClick={() => navigate('/scan')}>
-              <Icon name="qr" size={17} />
-            </button>
-            <button className="qic qic-print" aria-label="طباعة جدول اليوم" onClick={() => navigate(`/print-day/${date}`)}>
-              <Icon name="printer" size={17} />
-            </button>
-          </div>
-        </div>
+        {/* سطر اليوم: نفس المكوّن اللي في الرئيسية */}
+        <DayActionsRow date={date} total={dayTotal} />
         <div className="ag-stats-row five">
           {strip.map((cell) => (
             <button
