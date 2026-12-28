@@ -39,13 +39,14 @@ export function DashboardPage() {
   const doneCell = stats.byStatus.done ?? 0;
   const dayTotal = pendingCell + bookedCell + arrivedCell + inRoomCell + doneCell;
   const cells = [
-    { key: 'soon', value: pendingCell, label: 'لسه جاي', to: '/today?only=pending' },
+    { key: 'soon', value: pendingCell, label: 'قيد التنفيذ', to: '/today?only=pending' },
     { key: 'booked', value: bookedCell, label: 'محجوز', to: '/today?only=booked' },
     { key: 'arrived', value: arrivedCell, label: 'وصلت العيادة', to: '/today?only=arrived' },
     { key: 'in_room', value: inRoomCell, label: 'في الكشف', to: '/today?only=in_room' },
     { key: 'done', value: doneCell, label: 'خلصت', to: '/today?only=done' },
   ];
-  const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view'));
+  // «طلبات قيد التنفيذ» اتشالت من الاختصارات — القائمة نفسها لسه في «مواعيد اليوم»
+  const visibleShortcuts = shortcuts.filter((item) => can(item.page, 'view') && item.to !== '/today?only=pending');
   const shortcutCols = Math.min(4, Math.max(1, visibleShortcuts.length));
 
   return (
