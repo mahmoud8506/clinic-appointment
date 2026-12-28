@@ -1,0 +1,20 @@
+name: fix3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/fix-price.py
+      - run: |
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "clinic: no price on the patient pass page" || echo "no changes"
+          git push
