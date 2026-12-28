@@ -7,7 +7,7 @@ import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToas
 import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
-import { PatientCardView, buildCardCanvas, downloadCard } from '../ui/patient-card';
+import { PatientCardView, buildCardCanvas, cardStatus, downloadCard } from '../ui/patient-card';
 import { MoveBooking } from './portal';
 import { ar, addDays, clock12, longDate, money, parseISO, shortDate, toLatin, todayISO } from '../lib/format';
 import { openWhatsApp } from '../lib/whatsapp-open';
@@ -442,7 +442,7 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
                 date: booking.date,
                 time: booking.time,
                 ref: booking.ref,
-                status: STATUS_LABEL[booking.status],
+                status: cardStatus(booking.status),
               }}
             />
           </Card>

@@ -126,7 +126,8 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     by += 58;
     // الحالة جنب نوع الزيارة على نفس السطر — مش تحت التاريخ
     ctx.fillStyle = ink;
-    const headline = next.status ? `${next.visit_name} · ${next.status}` : next.visit_name;
+    const statusLabel = cardStatus(next.status);
+    const headline = statusLabel ? `${next.visit_name} · ${statusLabel}` : next.visit_name;
     fitText(ctx, headline, W / 2, by, W - 180, 42, 800);
     by += 56;
     ctx.fillStyle = rose;
@@ -297,6 +298,20 @@ export async function shareCard(canvas: HTMLCanvasElement, patient: Patient, cap
 }
 
 /** On-screen preview of the same drawing, at screen size. */
+/** حالة الحجز على الكارت بالعربي — ومهما وصلت خام بالإنجليزي بتتحول هنا. */
+export function cardStatus(status: string | null | undefined): string {
+  const key = String(status ?? '').trim();
+  const map: Record<string, string> = {
+    pending: 'قيد التنفيذ',
+    booked: 'تم تأكيد الحجز',
+    arrived: 'وصلت العيادة',
+    in_room: 'في الكشف',
+    done: 'خلصت',
+    cancelled: 'ملغي',
+  };
+  return map[key] ?? key;
+}
+
 export function PatientCardView({ clinic, patient, next, plain = false }: { clinic: Clinic; patient: Patient; next: CardBooking | null; plain?: boolean }) {
   const [src, setSrc] = useState('');
   const toast = useToast();

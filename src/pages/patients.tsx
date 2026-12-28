@@ -5,7 +5,7 @@ import { STATUS_LABEL, type BookingRow, type PatientRow, type VisitRow } from '.
 import { navigate } from '../router';
 import { Avatar, Button, Card, Chip, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { PatientCardView } from '../ui/patient-card';
+import { PatientCardView, cardStatus } from '../ui/patient-card';
 import { BookingEditorSheet } from '../ui/booking-editor';
 import { InvoiceSheet } from '../ui/invoice';
 import { ar, todayISO, clock12, countNoun, longDate, money, shortDate } from '../lib/format';
@@ -272,7 +272,7 @@ export function PatientFilePage({ id }: { id: number }) {
               date: upcoming[0].date,
               time: upcoming[0].time,
               ref: upcoming[0].ref,
-              status: STATUS_LABEL[upcoming[0].status],
+              status: cardStatus(upcoming[0].status),
             } : null}
           />
         </Card>

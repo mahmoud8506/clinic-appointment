@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
-import { buildCardCanvas, shareCard } from '../ui/patient-card';
+import { buildCardCanvas, cardStatus, shareCard } from '../ui/patient-card';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
@@ -81,7 +81,9 @@ export function TodayPage() {
       .split('{اليوم}').join(longDate(row.date))
       .split('{الوقت}').join(clock12(row.time))
       .split('{الساعة}').join(clock12(row.time))
-      .split('{الرقم}').join(row.ref);
+      .split('{الرقم}').join(row.ref)
+      // حالة الحجز في نص الرسالة كمان، مش على الكارت بس
+      + `\nحالة الحجز: ${cardStatus('booked')}`;
   }
 
   function startArrDrag(event: React.PointerEvent<HTMLButtonElement>, id: number) {
@@ -145,20 +147,23 @@ export function TodayPage() {
       .split('{الوقت}').join(clock12(row.time))
       .split('{الساعة}').join(clock12(row.time))
       .split('{الرقم}').join(row.ref);
+    // التأكيد بيتحفظ الأول، والكارت والرسالة بيتبنوا بعده بالحالة الجديدة
+    await bookingsRepo.setStatus(row.id, 'booked');
+    const fresh = (await bookingsRepo.get(row.id)) ?? { ...row, status: 'booked' as BookingRow['status'] };
     try {
-      const patient = await patientsRepo.get(row.patient_id);
+      const patient = await patientsRepo.get(fresh.patient_id);
       if (patient) {
         const canvas = await buildCardCanvas(clinic, patient, {
-          visit_name: row.visit_name, date: row.date, time: row.time, ref: row.ref, status: row.status,
+          visit_name: fresh.visit_name, date: fresh.date, time: fresh.time, ref: fresh.ref,
+          status: cardStatus(fresh.status),
         });
-        await shareCard(canvas, patient, message, row.patient_phone);
+        await shareCard(canvas, patient, message, fresh.patient_phone);
       } else {
-        openWhatsApp(row.patient_phone, message);
+        openWhatsApp(fresh.patient_phone, message);
       }
     } catch {
-      openWhatsApp(row.patient_phone, message);
+      openWhatsApp(fresh.patient_phone, message);
     }
-    await bookingsRepo.setStatus(row.id, 'booked');
     await auditRepo.add(session?.name || 'staff', 'تأكيد حجز', 'booking', String(row.id), row.patient_name);
     toast('الحجز اتأكد');
     await load();

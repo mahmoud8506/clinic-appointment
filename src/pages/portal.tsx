@@ -5,7 +5,7 @@ import { STATUS_LABEL, type BookingRow, type Patient } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, SectionTitle, Sheet, StatusChip, useToast } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { PatientCardView, buildCardCanvas, downloadCard } from '../ui/patient-card';
+import { PatientCardView, buildCardCanvas, cardStatus, downloadCard } from '../ui/patient-card';
 import { addDays, ar, clock12, longDate, countAr, minutesOf, nowClock, shortDate, todayISO } from '../lib/format';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
 
@@ -116,7 +116,7 @@ export function PortalPage() {
                     date: next.date,
                     time: next.time,
                     ref: next.ref,
-                    status: STATUS_LABEL[next.status],
+                    status: cardStatus(next.status),
                   }}
                 />
               </div>
@@ -127,7 +127,7 @@ export function PortalPage() {
                 try {
                   const canvas = await buildCardCanvas(clinic, patient, {
                     visit_name: next.visit_name, date: next.date, time: next.time, ref: next.ref,
-                    status: STATUS_LABEL[next.status],
+                    status: cardStatus(next.status),
                   });
                   await downloadCard(canvas, patient);
                   toast('تم تنزيل الكارت');
