@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, clinicRepo, itemsRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
-import { STATUS_LABEL, type BookingRow, type Clinic, type LineItem, type Patient, type PatientRow, type VisitType } from '../data/types';
+import { bookingsRepo, clinicRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
+import { STATUS_LABEL, type BookingRow, type Clinic, type Patient, type PatientRow, type VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast, Sheet } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { formatPhone } from '../data/repo';
-import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
+import { BookingEditorSheet } from '../ui/booking-editor';
 import { PatientCardView, buildCardCanvas, cardStatus, downloadCard } from '../ui/patient-card';
 import { MoveBooking } from './portal';
 import { fillMessage } from '../lib/message';
@@ -394,10 +394,8 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const app = useAppOptional();
   const session = app?.session ?? null;
   // المريضة ما تشوفش أي سعر — السعر على جانب العيادة بس
-  const canMoney = (app?.canSeeMoney ?? false) && !guest && session?.role !== 'patient';
   const canEditPrices = app?.canEditPrices ?? false;
   const [booking, setBooking] = useState<BookingRow | null>(null);
-  const [items, setItems] = useState<LineItem[]>([]);
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -408,7 +406,6 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const load = useCallback(async () => {
     const row = (await bookingsRepo.get(id)) ?? null;
     setBooking(row);
-    setItems(await itemsRepo.forBooking(id));
     setClinic(await clinicRepo.get());
     if (row) setPatient((await patientsRepo.get(row.patient_id)) ?? null);
   }, [id]);
@@ -478,12 +475,6 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
         <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تغيير الموعد">
           <MoveBooking booking={booking} onDone={async () => { setMoveOpen(false); await load(); }} />
         </Sheet>
-
-        {canMoney ? (
-          <Card>
-            <PriceBlock price={booking.price} items={items} />
-          </Card>
-        ) : null}
 
         {!guest && session && session.role !== 'patient' ? (
           <div style={{ marginTop: 12 }}>
