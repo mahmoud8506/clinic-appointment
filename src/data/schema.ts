@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -137,6 +137,25 @@ export const MIGRATIONS: Record<number, string[]> = {
   /** لينك كود الباب: الطبيب يقدر يغيّره، والـQR بيتولد منه. */
   8: [
     `ALTER TABLE clinic ADD COLUMN door_link TEXT NOT NULL DEFAULT ''`,
+  ],
+  /** رسايل الواتساب الافتراضية الجديدة — بتتحول مرة واحدة لو النص لسه على الرموز القديمة. */
+  11: [
+    `UPDATE clinic SET whatsapp_template = 'أهلاً {اسم المريضة} 🌸
+تم تأكيد حجزك في {اسم العيادة} ✅
+📅 {التاريخ}
+🕐 {الميعاد}
+🩺 {نوع الزيارة}
+🔖 رقم الحجز: {رقم الحجز}
+يرجى الحضور قبل الموعد بربع ساعة ⏰
+لو حصل ظرف كلمينا: {تليفون العيادة}
+— {اسم الطبيب}'
+     WHERE whatsapp_template = '' OR (whatsapp_template LIKE '%{الاسم}%' AND whatsapp_template NOT LIKE '%{اسم المريضة}%')`,
+    `UPDATE clinic SET whatsapp_reminder = 'تذكير بموعدك بكرة 🌸
+{اسم المريضة}، موعدك في {اسم العيادة}
+📅 {التاريخ} — 🕐 {الميعاد}
+🔖 {رقم الحجز}
+مستنيينك ⏰'
+     WHERE whatsapp_reminder = '' OR (whatsapp_reminder LIKE '%{الاسم}%' AND whatsapp_reminder NOT LIKE '%{اسم المريضة}%')`,
   ],
   /** التخصص في شاشة الدخول: سطر واحد أو سطرين — الدكتور هو اللي بيقرر. */
   10: [

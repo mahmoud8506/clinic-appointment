@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
 import { buildCardCanvas, cardStatus, shareCard } from '../ui/patient-card';
+import { fillMessage } from '../lib/message';
 import { COUNTER_ORDER, STATUS_LABEL, type BookingRow, type BookingStatus } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Chip, Header, RefBadge, SectionTitle, Sheet, Stat, StatusChip, useToast, Field } from '../ui/components';
@@ -75,15 +76,21 @@ export function TodayPage() {
   }, [today, bookings.length]);
 
   /** نص التذكير من القالب اللي في «الحجز والتواصل»، بنفس رموز {الاسم} و{الوقت}. */
+  function messageData(row: BookingRow) {
+    return {
+      patient: row.patient_name,
+      clinic: clinic.name || 'العيادة',
+      doctor: `${clinic.doctor_title} ${clinic.doctor_name}`.trim(),
+      phone: clinic.phone || '',
+      date: longDate(row.date),
+      time: clock12(row.time),
+      visit: row.visit_name,
+      ref: row.ref,
+    };
+  }
+
   function reminderMessage(row: BookingRow): string {
-    return (clinic.whatsapp_reminder || '')
-      .split('{الاسم}').join(row.patient_name)
-      .split('{اليوم}').join(longDate(row.date))
-      .split('{الوقت}').join(clock12(row.time))
-      .split('{الساعة}').join(clock12(row.time))
-      .split('{الرقم}').join(row.ref)
-      // حالة الحجز في نص الرسالة كمان، مش على الكارت بس
-      + `\nحالة الحجز: ${cardStatus('booked')}`;
+    return fillMessage(clinic.whatsapp_reminder || '', messageData(row));
   }
 
   function startArrDrag(event: React.PointerEvent<HTMLButtonElement>, id: number) {
@@ -141,12 +148,7 @@ export function TodayPage() {
   /** تأكيد الحجز: بيتبعت نص التأكيد وكارت الحجز في واتساب، والحجز يبقى «محجوز». */
   async function confirmBooking(row: BookingRow) {
     if (!row.patient_phone) { toast('مفيش رقم موبايل للمريضة — ضيفيه من ملفها الأول'); return; }
-    const message = (clinic.whatsapp_template || '')
-      .split('{الاسم}').join(row.patient_name)
-      .split('{اليوم}').join(longDate(row.date))
-      .split('{الوقت}').join(clock12(row.time))
-      .split('{الساعة}').join(clock12(row.time))
-      .split('{الرقم}').join(row.ref);
+    const message = fillMessage(clinic.whatsapp_template || '', messageData(row));
     // التأكيد بيتحفظ الأول، والكارت والرسالة بيتبنوا بعده بالحالة الجديدة
     await bookingsRepo.setStatus(row.id, 'booked');
     const fresh = (await bookingsRepo.get(row.id)) ?? { ...row, status: 'booked' as BookingRow['status'] };

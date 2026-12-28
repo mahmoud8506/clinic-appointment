@@ -1,5 +1,6 @@
 import type { SqlDriver } from './driver';
 import { hashPassword } from './repo';
+import { DEFAULT_CONFIRM_MESSAGE, DEFAULT_REMINDER_MESSAGE } from '../lib/message';
 import { addDays, isoOf, parseISO, stamp, todayISO } from '../lib/format';
 
 /** Starter rows for a brand new install: nothing clinic-specific, all editable in Settings. */
@@ -45,8 +46,8 @@ export async function seedDemoData(db: SqlDriver): Promise<void> {
     'شارع الجمهورية، المنصورة',
     20,
     1,
-    'أهلاً {الاسم}، تم تأكيد حجزك في عيادة د. محمد عبد الحافظ يوم {اليوم} الساعة {الوقت}. رقم الحجز {الرقم}. امسحي الكارت عند الاستقبال.',
-    'تذكير بموعدك بكرة {اليوم} الساعة {الوقت} في عيادة د. محمد عبد الحافظ. رقم الحجز {الرقم}. لو مش هتقدري تيجي كلمينا.',
+    DEFAULT_CONFIRM_MESSAGE,
+    DEFAULT_REMINDER_MESSAGE,
   ]);
 
   // 0 = الأحد … 6 = السبت

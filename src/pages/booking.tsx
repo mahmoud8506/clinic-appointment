@@ -9,6 +9,7 @@ import { formatPhone } from '../data/repo';
 import { BookingEditorSheet, PriceBlock } from '../ui/booking-editor';
 import { PatientCardView, buildCardCanvas, cardStatus, downloadCard } from '../ui/patient-card';
 import { MoveBooking } from './portal';
+import { fillMessage } from '../lib/message';
 import { ar, addDays, clock12, longDate, money, parseISO, shortDate, toLatin, todayISO } from '../lib/format';
 import { openWhatsApp } from '../lib/whatsapp-open';
 import { DayStrip, MonthGrid, shiftMonth, startOfWeek } from '../ui/day-strip';
@@ -486,11 +487,15 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
           <div style={{ marginTop: 12 }}>
             <Button variant="soft" block onClick={async () => {
               const template = app?.clinic?.whatsapp_template ?? '';
-              const message = whatsapp.bookingMessage(template, {
-                'الاسم': booking.patient_name,
-                'اليوم': longDate(booking.date),
-                'الوقت': clock12(booking.time),
-                'الرقم': ar(booking.ref),
+              const message = fillMessage(template, {
+                patient: booking.patient_name,
+                clinic: app?.clinic?.name ?? '',
+                doctor: `${app?.clinic?.doctor_title ?? ''} ${app?.clinic?.doctor_name ?? ''}`.trim(),
+                phone: app?.clinic?.phone ?? '',
+                date: longDate(booking.date),
+                time: clock12(booking.time),
+                visit: booking.visit_name,
+                ref: booking.ref,
               });
               openWhatsApp(booking.patient_phone, message);
               await bookingsRepo.markConfirmationSent(id, session.role);

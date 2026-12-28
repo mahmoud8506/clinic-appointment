@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { auditRepo, clearClinicData, clinicRepo, hoursRepo, zeroDatabase } from '../data/repo';
+import { auditRepo, bookingsRepo, clearClinicData, clinicRepo, hoursRepo, zeroDatabase } from '../data/repo';
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { readSharedDb, writeSharedDb } from '../data/shared-db';
 import { TursoDriver } from '../data/driver-turso';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
-import { WEEKDAYS } from '../lib/format';
+import { WEEKDAYS, clock12, todayISO } from '../lib/format';
+import { MESSAGE_TOKENS, fillMessage } from '../lib/message';
 import { Button, Card, Chip, Field, Header, QrImage, RowLink, SectionTitle, Sheet, StatusChip, Stepper, useToast } from '../ui/components';
 import { STATUS_FLOW } from '../data/types';
 import { Icon } from '../ui/icons';
@@ -287,7 +288,9 @@ export function BookingSettingsPage() {
 /** رموز جاهزة تتضاف بنقرة جوه الرسالة، وأي إيموجي من الكيبورد بيتحفظ زي ما هو. */
 const SYMBOLS = ['📅', '⏰', '📍', '❤️', '✅', '✨', '📞', '😊', '🎉', '💐', '🩺', '🚗'];
 
+
 function TemplateEditor({ label, when, value, onChange }: { label: string; when: string; value: string; onChange: (next: string) => void }) {
+  const { clinic } = useApp();
   const ref = useRef<HTMLTextAreaElement>(null);
 
   /** الرمز بيتحط مكان المؤشر بالظبط، والباقي بيفضل زي ما هو. */
@@ -304,12 +307,31 @@ function TemplateEditor({ label, when, value, onChange }: { label: string; when:
     });
   }
 
-  const example = value
-    .split('{الاسم}').join('ندى محمود')
-    .split('{اليوم}').join('الخميس 31 ديسمبر')
-    .split('{الوقت}').join('10:00 ص')
-    .split('{الساعة}').join('10:00 ص')
-    .split('{الرقم}').join('A-31-1');
+  // المعاينة ببيانات حقيقية: أقرب حجز في العيادة، ولو مفيش ببيانات مثال
+  const [sample, setSample] = useState<{ name: string; visit: string; day: string; time: string; ref: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const rows = await bookingsRepo.byDate(todayISO());
+      const row = rows.find((item) => item.status !== 'cancelled');
+      if (!alive) return;
+      if (row) {
+        setSample({ name: row.patient_name, visit: row.visit_name, day: longDate(row.date), time: clock12(row.time), ref: row.ref });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const example = fillMessage(value, {
+    patient: sample?.name ?? 'ندى محمود',
+    clinic: clinic.name || 'عيادة',
+    doctor: `${clinic.doctor_title} ${clinic.doctor_name}`.trim(),
+    phone: clinic.phone || '',
+    date: sample?.day ?? 'الخميس 31 ديسمبر',
+    time: sample?.time ?? '10:00 ص',
+    visit: sample?.visit ?? 'متابعة حمل',
+    ref: sample?.ref ?? 'A-31-1',
+  });
 
   return (
     <Card>
@@ -318,8 +340,13 @@ function TemplateEditor({ label, when, value, onChange }: { label: string; when:
         <span className="muted tiny">{ar(value.length)} حرف</span>
       </div>
       <div className="muted tiny" style={{ marginBottom: 8 }}>{when}</div>
-      <div className="muted small" style={{ marginBottom: 8 }}>
-        استخدم {'{الاسم}'} و {'{اليوم}'} و {'{الوقت}'} و {'{الساعة}'} و {'{الرقم}'} — تتبدل تلقائياً.
+      <div className="muted tiny" style={{ marginBottom: 6 }}>دوس على أي واحد يحط مكانه في الرسالة:</div>
+      <div className="wrap" style={{ justifyContent: 'flex-start', gap: 6, marginBottom: 10 }}>
+        {MESSAGE_TOKENS.map(([token, label]) => (
+          <button key={token} className="slot" onClick={() => insert(token)} aria-label={`إضافة ${label}`} style={{ fontSize: 12.5, padding: '6px 10px' }}>
+            {label}
+          </button>
+        ))}
       </div>
       <textarea
         ref={ref}
