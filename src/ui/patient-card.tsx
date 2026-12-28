@@ -68,7 +68,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
   }
   const textRight = logoX - 40;
   // النص بيمنع نفسه من إنه يدخل تحت بيل رقم الحجز
-  const textLeft = refPillWidth ? 56 + refPillWidth + 28 : 64;
+  const textLeft = refPillWidth ? refPillWidth + 28 : 64;
   const textWidth = Math.max(220, textRight - textLeft);
 
   const logoImg = clinic.logo ? await loadImage(clinic.logo).catch(() => null) : null;
@@ -110,7 +110,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     ctx.textAlign = 'left';
     ctx.font = font(64, 800);
     const refWidth = ctx.measureText(refText).width;
-    const pillX = 56;
+    const pillX = 0;
     const pillW = refWidth + 64;
     const pillY = 56;
     const pillH = 108;
