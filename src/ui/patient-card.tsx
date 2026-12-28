@@ -72,6 +72,29 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     drawInitial(ctx, clinic, logoX, logoY, logoSize);
   }
 
+  // رقم الحجز في هيدر الكارت: كبير وواضح، والاستقبال بيقراه من بعيد
+  if (next?.ref) {
+    const refText = next.ref.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
+    ctx.font = font(64, 800);
+    const refWidth = ctx.measureText(refText).width;
+    const pillX = 56;
+    const pillW = refWidth + 64;
+    const pillY = 56;
+    const pillH = 108;
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.beginPath();
+    roundRect(ctx, pillX, pillY, pillW, pillH, 26);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(refText, pillX + 32, pillY + pillH / 2 + 2);
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  }
+
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffffff';
@@ -113,7 +136,7 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
 
   const boxY = 1044;
   if (next) {
-    const boxH = next.ref ? 250 : 196;
+    const boxH = 196;
     ctx.fillStyle = '#fdf2f7';
     ctx.beginPath();
     roundRect(ctx, 70, boxY, W - 140, boxH, 32);
@@ -132,11 +155,6 @@ export async function buildCardCanvas(clinic: Clinic, patient: Patient, next: Ca
     by += 56;
     ctx.fillStyle = rose;
     fitText(ctx, `${longDate(next.date)} · ${clock12(next.time)}`.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), W / 2, by, W - 180, 36, 700);
-    if (next.ref) {
-      by += 48;
-      ctx.fillStyle = muted;
-      fitText(ctx, next.ref.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), W / 2, by, W - 200, 30, 700);
-    }
 
     // its own line, with the room it needs, so nothing runs into the address
     ctx.fillStyle = plum;
