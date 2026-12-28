@@ -68,11 +68,25 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
       setTypes(list);
       if (list[0]) setTypeId(list[0].id);
       if (isPatient && session?.patientId) {
-        const patient = await patientsRepo.get(session.patientId);
-        if (patient) { setPatientId(patient.id); setPatientName(patient.name); setPatientPhone(patient.phone); }
+        const row = await patientsRepo.get(session.patientId);
+        if (row) { setPatientId(row.id); setPatientName(row.name); setPatientPhone(row.phone); }
       }
     })();
   }, [isPatient, session?.patientId]);
+
+  // الحجز من ملف المريضة: الاسم والموبايل والملف بيتحطوا لوحدهم من الملف
+  useEffect(() => {
+    if (!patient) return;
+    (async () => {
+      const row = await patientsRepo.get(patient);
+      if (!row) return;
+      setPatientId(row.id);
+      setPatientName(row.name);
+      setPatientPhone(row.phone);
+      setLookup('');
+      setMiss(false);
+    })();
+  }, [patient]);
 
   /** أقرب موعد متاح: أول يوم فيه فاضي، وأول وقت فاضي فيه. */
   const loadNearest = useCallback(async (list: Array<{ date: string; free: number }>, type = typeId) => {
