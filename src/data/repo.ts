@@ -674,8 +674,10 @@ export const visitsRepo = {
   },
   async inRange(from: string, to: string): Promise<VisitRow[]> {
     return q<VisitRow>(`
-      SELECT v.*, t.name AS visit_name FROM visits v
+      SELECT v.*, t.name AS visit_name, p.name AS patient_name
+      FROM visits v
       JOIN visit_types t ON t.id = v.visit_type_id
+      JOIN patients p ON p.id = v.patient_id
       WHERE v.date >= ? AND v.date <= ? ORDER BY v.date DESC`, [from, to]);
   },
 };

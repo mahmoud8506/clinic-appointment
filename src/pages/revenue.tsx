@@ -149,12 +149,15 @@ export function RevenuePage() {
         <div className="stack">
           {summary.visits.slice(0, 25).map((visit) => (
             <Card key={visit.id} className="tight" onClick={() => setInvoice(visit)}>
-              <div className="row-between">
-                <div>
-                  <div className="bold">{visit.visit_name}</div>
-                  <div className="muted small">{longDate(visit.date)}</div>
+              <div className="row-between" style={{ gap: 10 }}>
+                <div style={{ minWidth: 0 }}>
+                  {/* الاسم الأول، وبعده نوع الزيارة والتاريخ — ولو مش فاضيين في سطر بينزلوا تحته */}
+                  <div className="bold" style={{ lineHeight: 1.4 }}>{visit.patient_name || '—'}</div>
+                  <div className="muted small" style={{ lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                    {visit.visit_name} · {longDate(visit.date)}
+                  </div>
                 </div>
-                <span className="bold" style={{ color: 'var(--rose)' }}>{money(visit.price)}</span>
+                <span className="bold" style={{ color: 'var(--rose)', whiteSpace: 'nowrap', flexShrink: 0 }}>{money(visit.price)}</span>
               </div>
             </Card>
           ))}
@@ -166,7 +169,7 @@ export function RevenuePage() {
         </div>
       </div>
 
-      <InvoiceSheet open={Boolean(invoice)} visit={invoice} onClose={() => setInvoice(null)} />
+      <InvoiceSheet open={Boolean(invoice)} visit={invoice} patientName={invoice?.patient_name} onClose={() => setInvoice(null)} />
     </div>
   );
 }
