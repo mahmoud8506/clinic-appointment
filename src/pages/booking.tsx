@@ -355,6 +355,7 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
           <Field label="ملاحظات (اختياري)" value={notes} onChange={setNotes} placeholder="مثال: أول زيارة" />
         </div>
 
+        <div className="booking-cta">
         <Card className="tight" style={{ marginTop: 12 }}>
           <div className="row" style={{ textAlign: 'center' }}>
             <div style={{ flex: 1 }}>
@@ -379,6 +380,7 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
         </div>
         <div className="muted tiny center" style={{ marginTop: 10 }}>
           الحجز ياخد رقم دور بالتسلسل يوم الحضور، والميعاد المكتمل يظهر مقفول.
+        </div>
         </div>
       </div>
       <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">

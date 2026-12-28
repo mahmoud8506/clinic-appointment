@@ -359,6 +359,18 @@ a { color: inherit; text-decoration: none; }
 .perm-col { display: grid; place-items: center; }
 .perm-toggle { display: inline-block; transform: scale(0.68); transform-origin: center; }
 
+/* ملخص الحجز وزر التأكيد: على الشاشات العريضة بيثبتوا تحت، ومساحة فاضية تحت الزر
+   عشان الشريط ما يقعدش تحت التدرّج الثابت آخر الصفحة ولا يتقص */
+.booking-cta { padding-bottom: 8px; }
+@media (min-width: 720px) {
+  .booking-cta {
+    position: sticky; bottom: 0; z-index: 20;
+    background: linear-gradient(180deg, rgba(246, 233, 239, 0) 0%, var(--page-bg, #f6e9ef) 26%);
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    padding-top: 18px;
+  }
+}
+
 /* شريط الإجراءات الثابت تحت شاشة المواعيد */
 .action-bar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
