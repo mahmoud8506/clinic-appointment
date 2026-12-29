@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
+import { goBack } from '../router';
 import { ar } from '../lib/format';
 import { STATUS_COLOR, STATUS_LABEL, STATUS_TONE, type BookingStatus } from '../data/types';
 import { qrDataUrl } from '../lib/qr';
@@ -31,7 +32,7 @@ export function Header({
         </div>
         <div className="ag-head-side">
           {onBack ? (
-            <button className="ag-ic" onClick={() => (backTo ? (location.hash = backTo) : history.back())} aria-label="رجوع">
+            <button className="ag-ic" onClick={() => goBack(backTo)} aria-label="رجوع">
               <Icon name="back" size={18} />
             </button>
           ) : null}

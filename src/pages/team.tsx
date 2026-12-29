@@ -13,7 +13,7 @@ function lastSeen(iso: string): string {
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((midnight(now) - midnight(d)) / 86400000);
-  const day = days <= 0 ? 'اليوم' : days === 1 ? 'أمس' : shortDate(iso);
+  const day = days <= 0 ? 'اليوم' : days === 1 ? 'أمس' : shortDate(iso.slice(0, 10));
   return `${day} ${clock12(hm)}`;
 }
 

@@ -573,7 +573,7 @@ export function QueuePage() {
   const numberFor = (id: number) => (inRoom ? 2 : 1) + shownOrder.indexOf(id);
 
   async function completeCurrent() {
-    if (!current) return;
+    if (!current || current.status !== 'in_room') return;
     setBusy(true);
     await bookingsRepo.complete(current.id);
     const following = await bookingsRepo.callNext(today);
@@ -673,19 +673,25 @@ export function QueuePage() {
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{current.patient_name}</div>
             <div style={{ opacity: 0.9, marginBottom: 14 }}>
-              {current.visit_name} · {clock12(current.time)} · في الكشف
+              {current.visit_name} · {clock12(current.time)} · {inRoom ? 'في الكشف' : 'في الانتظار — لسه ما دخلتش'}
             </div>
             <div className="row" style={{ gap: 10 }}>
-              <Button variant="ghost" block onClick={completeCurrent} disabled={busy}>تمت الزيارة</Button>
-              <button
-                onClick={callNext}
-                style={{
-                  flex: 1, height: 54, borderRadius: 18, border: '1px solid rgba(255,255,255,0.6)',
-                  color: '#fff', fontWeight: 800, background: 'rgba(255,255,255,0.12)',
-                }}
-              >
-                <span style={{ whiteSpace: 'nowrap' }}>التالي{next ? `: ${ar(positions.get(next.id) ?? 2)}` : ''}</span>
-              </button>
+              {inRoom ? (
+                <>
+                  <Button variant="ghost" block onClick={completeCurrent} disabled={busy}>تمت الزيارة</Button>
+                  <button
+                    onClick={callNext}
+                    style={{
+                      flex: 1, height: 54, borderRadius: 18, border: '1px solid rgba(255,255,255,0.6)',
+                      color: '#fff', fontWeight: 800, background: 'rgba(255,255,255,0.12)',
+                    }}
+                  >
+                    <span style={{ whiteSpace: 'nowrap' }}>التالي{next ? `: ${ar(positions.get(next.id) ?? 2)}` : ''}</span>
+                  </button>
+                </>
+              ) : (
+                <Button variant="ghost" block onClick={callNext} disabled={busy}>ابدأ الزيارة</Button>
+              )}
             </div>
           </div>
         ) : (
