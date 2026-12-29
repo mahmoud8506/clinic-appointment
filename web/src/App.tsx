@@ -3,6 +3,7 @@ import { applyTheme } from './lib/themes';
 import { call, getToken, staffLogout, useSyncState } from './lib/sheet';
 import Login from './pages/Login';
 import Home from './pages/Home';
+import Appointments from './pages/Appointments';
 import { SITE_NAME, displayName, pageTitle } from './lib/site';
 
 export interface ClinicInfo {
@@ -105,6 +106,8 @@ export default function App() {
     switch (path) {
       case '/':
         return <Home clinic={clinic} />;
+      case '/appointments':
+        return <Appointments />;
       default:
         return (
           <div className="panel">
