@@ -1,0 +1,22 @@
+name: web3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: base64 -d .github/w9.txt > /tmp/p.tgz && tar tzf /tmp/p.tgz
+      - run: tar xzf /tmp/p.tgz -C web && ls web/src web/src/pages
+      - run: rm -f .github/w9.txt
+      - run: |
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "clinic web: appointments page (day/week, statuses, confirm/arrive/done)"
+          git push
