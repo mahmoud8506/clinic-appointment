@@ -9,7 +9,7 @@ import { clearSession, currentSession, type Session } from './auth';
 import { navigate, segments, useRoute } from './router';
 import { IS_PATIENT_APP } from './lib/variant';
 import { Sheet, ToastProvider, useToast } from './ui/components';
-import { Icon } from './ui/icons';
+import { Icon, type IconName } from './ui/icons';
 import type { Clinic } from './data/types';
 import { ar } from './lib/format';
 import { DEFAULT_PERMS, allows, pageOfRoute, type PageId, type Perm, type PermAction, type PermRole } from './lib/permissions';
@@ -190,6 +190,42 @@ function BellSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+/**
+ * شريط التنقل السفلي للفريق: أربع تابات، وكل تاب بيظهر بس لو الحساب عنده صلاحية
+ * الصفحة دي من شاشة الصلاحيات — مش قائمة ثابتة في الكود.
+ */
+const NAV_TABS: Array<{ page: PageId; path: string; label: string; icon: IconName }> = [
+  { page: 'dashboard', path: '/dashboard', label: 'الرئيسية', icon: 'home' },
+  { page: 'today', path: '/today', label: 'مواعيد اليوم', icon: 'calendar' },
+  { page: 'upcoming', path: '/upcoming', label: 'المواعيد القادمة', icon: 'clock' },
+  { page: 'patients', path: '/patients', label: 'المرضى', icon: 'users' },
+];
+
+function StaffNav({ route, perms }: { route: string; perms: Record<PageId, Perm> }) {
+  const session = currentSession();
+  if (!session || session.role === 'patient' || IS_PATIENT_APP) return null;
+  const head = segments(route)[0] ?? 'dashboard';
+  if (['login', 'print-day', 'pass', 'guest', 'setup'].includes(head)) return null;
+  const tabs = NAV_TABS.filter((tab) => allows(perms, tab.page, 'view'));
+  if (!tabs.length) return null;
+  const activePage = pageOfRoute(head);
+  return (
+    <nav className="staff-nav" aria-label="تنقل سريع">
+      {tabs.map((tab) => (
+        <button
+          key={tab.path}
+          className={`staff-nav-tab${activePage === tab.page ? ' active' : ''}`}
+          onClick={() => navigate(tab.path)}
+          aria-current={activePage === tab.page ? 'page' : undefined}
+        >
+          <Icon name={tab.icon} size={20} />
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function App() {
   const [ready, setReady] = useState(false);
   const [clinic, setClinic] = useState<Clinic | null>(null);
@@ -304,7 +340,10 @@ export function App() {
           guestRoute(route) ?? <LoginPage clinic={clinic} onSignedIn={setSession} />
         ) : (
           <AppContext.Provider value={value}>
-            {renderRoute(route)}
+            <div className="app-with-nav">
+              {renderRoute(route)}
+            </div>
+            <StaffNav route={route} perms={perms ?? DEFAULT_PERMS[permRole]} />
             <BellSheet open={bellOpen} onClose={() => setBellOpen(false)} />
           </AppContext.Provider>
         )}

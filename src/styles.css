@@ -371,6 +371,24 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
+/* شريط التنقل السفلي للفريق: أربع تابات، والتاب الحالي متعلّم */
+.app-with-nav { padding-bottom: 76px; }
+.staff-nav {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(12px);
+  border-top: 1px solid var(--line);
+}
+.staff-nav-tab {
+  display: grid; place-items: center; gap: 3px;
+  padding: 6px 2px 4px; border-radius: 14px;
+  font-size: 11.5px; font-weight: 700; color: var(--muted);
+  background: transparent;
+}
+.staff-nav-tab.active { color: var(--rose); background: var(--rose-bg); }
+.staff-nav-tab:active { transform: scale(0.98); }
+
 /* شريط الإجراءات الثابت تحت شاشة المواعيد */
 .action-bar {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
