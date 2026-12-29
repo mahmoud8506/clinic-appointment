@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, clinicRepo, patientsRepo, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
+import { bookingsRepo, clinicRepo, patientsRepo, patientsRepoExtra, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
 import { STATUS_LABEL, type BookingRow, type Clinic, type Patient, type PatientRow, type VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast, Sheet } from '../ui/components';
@@ -39,6 +39,8 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState<PatientRow[]>([]);
+  /** آخر زيارة للمريضة اللي اتختارت — بتظهر تحت اسمعها في «حجز سريع» */
+  const [lastVisit, setLastVisit] = useState<{ date: string; visit_name: string; visit_type_id: number } | null>(null);
   const toast = useToast();
 
   // Live search while typing: name, file number or mobile.
@@ -61,6 +63,11 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
     setHits([]);
     setMiss(false);
     toast('تم اختيار الملف');
+    // ملف قديم: بنجيب آخر زيارة بنوعها ونعرضها، ونختار نفس النوع لو لسه موجود
+    patientsRepoExtra.lastVisit(row.id).then((visit) => {
+      setLastVisit(visit);
+      if (visit) setTypeId((current) => current ?? visit.visit_type_id);
+    }).catch(() => setLastVisit(null));
   }
 
   useEffect(() => {
@@ -249,6 +256,17 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
                     <Icon name="forward" size={16} />
                   </button>
                 ))}
+              </Card>
+            ) : null}
+            {lastVisit && patientId ? (
+              <Card className="tight" style={{ marginTop: 10, background: '#fff9fb' }}>
+                <div className="row-between">
+                  <div>
+                    <div className="muted tiny">آخر زيارة ليها</div>
+                    <div className="bold small">{lastVisit.visit_name}</div>
+                  </div>
+                  <span className="muted small">{shortDate(lastVisit.date)}</span>
+                </div>
               </Card>
             ) : null}
             {miss ? (

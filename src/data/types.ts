@@ -7,7 +7,8 @@ export type BookingStatus =
   | 'arrived'
   | 'in_room'
   | 'done'
-  | 'cancelled';
+  | 'cancelled'
+  | 'no_show';
 
 export interface Clinic {
   id: number;
@@ -157,10 +158,11 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   in_room: 'في الكشف',
   done: 'خلصت',
   cancelled: 'ملغي',
+  no_show: 'لم يحضر',
 };
 
 /** حالات الحجز بالترتيب اللي بيشوفه الدكتور، وكل واحدة بلونها. */
-export const STATUS_FLOW: BookingStatus[] = ['pending', 'booked', 'arrived', 'in_room', 'done', 'cancelled'];
+export const STATUS_FLOW: BookingStatus[] = ['pending', 'booked', 'arrived', 'in_room', 'done', 'cancelled', 'no_show'];
 
 /** كل حالة ممكن تظهر على حجز — كل واحدة ليها عدّاد، ومجموعهم = الكل. */
 export const COUNTER_ORDER: BookingStatus[] = ['pending', 'booked', 'arrived', 'in_room', 'done', 'cancelled'];
@@ -175,6 +177,7 @@ export const STATUS_COLOR: Record<BookingStatus, 'pink' | 'purple' | 'green' | '
   in_room: 'blue',
   done: 'grey',
   cancelled: 'red',
+  no_show: 'red',
 };
 
 export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'muted'> = {
@@ -184,6 +187,7 @@ export const STATUS_TONE: Record<BookingStatus, 'green' | 'rose' | 'plum' | 'mut
   in_room: 'green',
   done: 'muted',
   cancelled: 'muted',
+  no_show: 'muted',
 };
 
 /** موعد شخصي للطبيب — مش حجز عيادة، ومش داخل في أي عدّاد. */

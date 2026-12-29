@@ -6,7 +6,8 @@ import { Button, Card, Chip, Field, Header, SectionTitle, Tabs, useToast } from 
 import { InvoiceSheet } from '../ui/invoice';
 import type { VisitRow } from '../data/types';
 import { Icon } from '../ui/icons';
-import { MONTHS, ar, isoOf, longDate, money, parseISO, todayISO } from '../lib/format';
+import { MONTHS, addDays, ar, isoOf, longDate, money, parseISO, todayISO } from '../lib/format';
+import { startOfWeek } from '../ui/day-strip';
 import { downloadFile } from '../lib/image';
 
 type Summary = { total: number; collected: number; billed: number; remaining: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }>; visits: VisitRow[] };
@@ -14,7 +15,7 @@ type Summary = { total: number; collected: number; billed: number; remaining: nu
 export function RevenuePage() {
   const { canSeeMoney } = useApp();
   const today = todayISO();
-  const [tab, setTab] = useState<'day' | 'month' | 'custom'>('month');
+  const [tab, setTab] = useState<'day' | 'week' | 'month' | 'custom'>('month');
   const [summary, setSummary] = useState<Summary>({ total: 0, collected: 0, billed: 0, remaining: 0, count: 0, average: 0, byType: [], visits: [] });
   const [invoice, setInvoice] = useState<VisitRow | null>(null);
   const [previous, setPrevious] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
@@ -31,6 +32,16 @@ export function RevenuePage() {
         const yesterday = await revenueRepo.summary(yesterdayIso, yesterdayIso);
         setSummary(day);
         setPrevious({ total: yesterday.total, count: yesterday.count });
+      } else if (tab === 'week') {
+        const weekStart = startOfWeek(today);
+        const weekEnd = addDays(weekStart, 6);
+        const week = await revenueRepo.summary(weekStart, weekEnd);
+        const prevStart = addDays(weekStart, -7);
+        const prevWeek = await revenueRepo.summary(prevStart, addDays(prevStart, 6));
+        setSummary(week);
+        setPrevious({ total: prevWeek.total, count: prevWeek.count });
+        setFrom(weekStart);
+        setTo(weekEnd);
       } else if (tab === 'month') {
         const month = await revenueRepo.monthOf(today);
         const prevMonth = await revenueRepo.monthOf(isoOf(new Date(now.getFullYear(), now.getMonth() - 1, 15)));
@@ -76,7 +87,7 @@ export function RevenuePage() {
         <Tabs
           value={tab}
           onChange={setTab}
-          items={[{ value: 'day', label: 'اليوم' }, { value: 'month', label: 'هذا الشهر' }, { value: 'custom', label: 'فترة محددة' }]}
+          items={[{ value: 'day', label: 'اليوم' }, { value: 'week', label: 'الأسبوع' }, { value: 'month', label: 'الشهر' }, { value: 'custom', label: 'فترة محددة' }]}
         />
 
         {tab === 'custom' ? (
@@ -88,7 +99,7 @@ export function RevenuePage() {
 
         <div className="stack" style={{ marginTop: 12 }}>
           <Card>
-            <div className="muted small bold">الإيراد المحصّل · {tab === 'day' ? 'اليوم' : tab === 'month' ? monthName : 'الفترة'}</div>
+            <div className="muted small bold">الإيراد المحصّل · {tab === 'day' ? 'اليوم' : tab === 'week' ? 'الأسبوع' : tab === 'month' ? monthName : 'الفترة'}</div>
             <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--rose)', margin: '4px 0 8px' }}>{money(summary.collected)}</div>
             <div className="wrap" style={{ justifyContent: 'flex-start' }}>
               <span className="chip chip-plum tiny">{ar(summary.count)} زيارة مكتملة</span>

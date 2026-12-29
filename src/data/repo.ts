@@ -280,6 +280,18 @@ export const patientsRepo = {
   },
 };
 
+export const patientsRepoExtra = {
+  /** آخر زيارة مسجلة للمريضة: تاريخها ونوعها — بيتعرض في «حجز سريع» عشان الاستقبال يفتكرها. */
+  async lastVisit(patientId: number): Promise<{ date: string; visit_name: string; visit_type_id: number } | null> {
+    const rows = await q<{ date: string; visit_name: string; visit_type_id: number }>(`
+      SELECT b.date, t.name AS visit_name, b.visit_type_id
+      FROM bookings b JOIN visit_types t ON t.id = b.visit_type_id
+      WHERE b.patient_id = ? AND b.status IN ('done','arrived','in_room')
+      ORDER BY b.date DESC LIMIT 1`, [patientId]);
+    return rows[0] ?? null;
+  },
+};
+
 export const usersRepo = {
   async byUsername(username: string): Promise<User | undefined> {
     // The login accepts the same digits he was given: Arabic-Indic or Latin.
@@ -1051,6 +1063,29 @@ export const slotsRepo = {
       days.push({ date, free, total: slots.length });
     }
     return days;
+  },
+};
+
+/**
+ * الغياب: حجز عدّى عليه ساعتين من ميعاده ولسه ما حضرش بيتحول «لم يحضر».
+ * بيتشغل أول ما التطبيق يفتح، وبيرجع الحجوزات اللي اتغيرت عشان العيادة تبعتلها واتساب.
+ */
+export const noShowRepo = {
+  async sweep(date = new Date().toISOString().slice(0, 10)): Promise<BookingRow[]> {
+    const rows = await bookingsRepo.byDate(date);
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const late = rows.filter((row) => {
+      if (!['pending', 'booked'].includes(row.status)) return false;
+      const [h, m] = row.time.split(':').map(Number);
+      return nowMinutes - (h * 60 + m) >= 120;
+    });
+    for (const row of late) {
+      await run("UPDATE bookings SET status = 'no_show' WHERE id = ?", [row.id]);
+      await notificationsRepo.add('no_show', `لم تحضر ${row.patient_name}`, `${row.visit_name} · ${row.time} · ${row.ref}`);
+      await auditRepo.add('system', 'تسجيل غياب', 'booking', String(row.id), `${row.patient_name} · ${row.ref}`);
+    }
+    return late;
   },
 };
 

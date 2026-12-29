@@ -403,6 +403,12 @@ export function TodayPage() {
                   <div className="ag-name">{booking.patient_name}</div>
                   <div className="ag-type">{booking.visit_name}</div>
                   <div className="ag-tags">
+                    {/* الغياب: علامة حمرا على الكارت تبان من بعيد في لستة اليوم */}
+                    {booking.status === 'no_show' ? (
+                      <span className="ag-miss" title="عدّى ساعتين من غير حضور">
+                        <Icon name="alert" size={16} />
+                      </span>
+                    ) : null}
                     <StatusChip status={booking.status} />
                     <RefBadge value={booking.ref} />
                   </div>
@@ -447,6 +453,9 @@ export function TodayPage() {
           <div className="stack">
             <div className="muted small">{actions?.patient_name} · {actions?.visit_name}</div>
             <Button variant="ghost" block onClick={() => { if (actions) { navigate(`/patient/${actions.patient_id}`); setActions(null); } }}>فتح ملف المريضة</Button>
+            <Button variant="soft" block onClick={() => { if (actions) { navigate(`/pass/${actions.id}`); setActions(null); } }}>
+              <Icon name="download" size={16} />كارت الحجز — مشاركة الصورة
+            </Button>
             <Button variant="ghost" block onClick={async () => {
               if (!actions) return;
               const row = actions;

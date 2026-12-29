@@ -371,6 +371,11 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
+.ag-miss {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9px;
+  background: #fdecec; color: #c62828; border: 1px solid #f6c9c9;
+}
+
 /* شريط التنقل السفلي للفريق: أربع تابات، والتاب الحالي متعلّم */
 .app-with-nav { padding-bottom: 76px; }
 .staff-nav {

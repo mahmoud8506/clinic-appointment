@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { applyTheme } from './lib/themes';
 import { openDatabase } from './data/db';
-import { bookingsRepo, clinicRepo, notificationsRepo, patientNotifsRepo, permissionsRepo } from './data/repo';
+import { bookingsRepo, clinicRepo, noShowRepo, notificationsRepo, patientNotifsRepo, permissionsRepo } from './data/repo';
 import { notifyNow, syncReminders } from './lib/device-notify';
 import { databaseFile } from './data/db';
 import { backupsRepo } from './data/backups';
@@ -255,6 +255,14 @@ export function App() {
     if (!session) { setPerms(null); return; }
     refreshPermissions();
   }, [session?.userId, refreshPermissions]);
+
+  // الغياب بيتحسب أول ما التطبيق يفتح: اللي عدّى عليه ساعتين ولسه ما حضرش
+  useEffect(() => {
+    if (!ready || !session || session.role === 'patient') return;
+    noShowRepo.sweep().then((rows) => {
+      if (rows.length) notifyNow(9100 + rows.length, 'لم يحضر', `${rows.length} حجز عدّى ميعاده من غير حضور`);
+    }).catch(() => {});
+  }, [ready, session?.userId]);
 
   // نسخة يومية تلقائية جوه التطبيق، زي الواتس — بعد ما قاعدة البيانات تفتح.
   // The clinic's theme is applied on every page as soon as the row is loaded.

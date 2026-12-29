@@ -15,9 +15,9 @@ export function DayActionsRow({ date, total }: { date: string; total: number }) 
           <Icon name="clipboard" size={17} />
           <span>قائمة الانتظار</span>
         </button>
-        <button className="qic qic-label" aria-label="إضافة موعد" onClick={() => navigate('/booking')}>
+        <button className="qic qic-label" aria-label="حجز سريع" onClick={() => navigate('/booking')}>
           <Icon name="plus" size={17} />
-          <span>إضافة موعد</span>
+          <span>حجز سريع</span>
         </button>
         <button className="qic qic-print" aria-label="مسح الكارت" onClick={() => navigate('/scan')}>
           <Icon name="qr" size={17} />
