@@ -177,6 +177,9 @@ export async function syncNow(): Promise<SyncResult> {
     });
 
     stage = 'apply';
+    // السيرفر بيتحقق من المراجع قبل ما يحفظ، فبنطبق نسخته كلها مرة واحدة من
+    // غير ما ترتيب الجداول يوقف صف.
+    await driver.run('PRAGMA foreign_keys = OFF');
     let applied = 0;
     let skipped = 0;
     const retry: Array<{ map: TableMap; key: string; names: string[]; values: SqlValue[]; updates: string; setValues: SqlValue[] }> = [];
@@ -226,7 +229,7 @@ export async function syncNow(): Promise<SyncResult> {
           // صف واحد ما ينفعش يتحفظ هنا (مثلاً مرجع لسه ما نزلش): بنأجله لآخر
           // المزامنة بدل ما نضيعه.
           retry.push({ map, key, names, values, updates, setValues });
-          if (!failure) failure = `${map.local}: ${(error as { message?: string })?.message ?? JSON.stringify(error).slice(0, 120)}`;
+          if (!failure) failure = `${map.local}: ${(error as { message?: string })?.message ?? 'error'}`;
           continue;
         }
 
@@ -291,6 +294,7 @@ export async function syncNow(): Promise<SyncResult> {
     const pushed = Number((response.pushed as { inserted?: number; updated?: number } | undefined)?.inserted ?? 0)
       + Number((response.pushed as { inserted?: number; updated?: number } | undefined)?.updated ?? 0);
 
+    await driver.run('PRAGMA foreign_keys = ON');
     stage = 'finish';
     await driver.run("INSERT OR REPLACE INTO sync_meta (key, value) VALUES ('last_sync_at', ?)", [at]);
     await driver.flush();
@@ -298,6 +302,7 @@ export async function syncNow(): Promise<SyncResult> {
 
     return { ok: true, at, pushed, applied, conflicts: conflicts.length, tablesSeen: Object.keys(tables).length, message: skipped ? `${skipped} صف ما اتحفظش (${failure})` : '' };
   } catch (error) {
+    await getDriver().run('PRAGMA foreign_keys = ON').catch(() => undefined);
     return { ...empty, message: `${stage}: ${error instanceof Error ? error.message : 'failed'}` };
   }
 }
