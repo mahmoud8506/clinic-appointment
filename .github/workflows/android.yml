@@ -22,6 +22,13 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npx --yes @capacitor/cli@6 add android
+      - name: Apply the AuraOB launcher icon
+        run: |
+          R=android/app/src/main/res
+          cp -R resources/auraob-icon/res/. "$R"/
+          echo "--- planted:"; ls -l "$R"/mipmap-xxxhdpi "$R"/mipmap-anydpi-v26
+          echo "--- source:"; ls -l resources/auraob-icon/res/mipmap-xxxhdpi
+          cmp "$R"/mipmap-xxxhdpi/ic_launcher.png resources/auraob-icon/res/mipmap-xxxhdpi/ic_launcher.png && echo "icon bytes identical after copy"
       - run: npx --yes @capacitor/cli@6 sync android
       - name: Declare WhatsApp packages
         run: |
@@ -57,6 +64,15 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk out/clinic-appointment-debug.apk
           if [ -f "$RUNNER_TEMP/clinic-appointment.apk" ]; then cp "$RUNNER_TEMP/clinic-appointment.apk" out/clinic-appointment.apk; fi
           ls -la out
+      - name: Check the icon inside the built APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          "$BT/aapt2" dump badging "$APK" | grep -E "^application:|application-icon" || true
+          ICON=$("$BT/aapt2" dump badging "$APK" | sed -n "s/.*application-icon-640:'\([^']*\)'.*/\1/p" | head -1)
+          echo "icon entry in apk: $ICON"
+          unzip -o -q "$APK" "$ICON" -d /tmp/icocheck
+          ls -l "/tmp/icocheck/$ICON" resources/auraob-icon/res/mipmap-xxxhdpi/ic_launcher.png
       - uses: actions/upload-artifact@v4
         with:
           name: clinic-appointment-apk
