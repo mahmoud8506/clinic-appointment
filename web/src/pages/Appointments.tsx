@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { dayBookings, invalidate, upsert, type Booking } from '../lib/sheet';
+import { dayLabel } from '../lib/format';
 
 function iso(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -85,7 +86,7 @@ export default function Appointments() {
     }
   };
 
-  const label = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  const label = (day: string) => dayLabel(day);
 
   return (
     <>

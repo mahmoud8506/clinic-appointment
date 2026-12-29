@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { dayBookings, type Booking } from '../lib/sheet';
 import type { ClinicInfo } from '../App';
+import { dayLabel } from '../lib/format';
 
 /** One date, one call: today's bookings carry everything the home screen shows. */
 function todayISO(): string {
@@ -52,7 +53,7 @@ export default function Home({ clinic }: { clinic: ClinicInfo | null }) {
     };
   }, [rows]);
 
-  const label = new Date(`${date}T00:00:00`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  const label = dayLabel(date);
 
   return (
     <>
