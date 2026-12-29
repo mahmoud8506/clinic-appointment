@@ -44,7 +44,7 @@ export const PAGES: PageDef[] = [
   { id: 'permissions', label: 'الصلاحيات' },
   { id: 'scan', label: 'مسح كود الكارت' },
   { id: 'prices', label: 'الأسعار والبنود', note: 'سعر كل نوع زيارة، وإضافة أو تعديل بند على الحجز' },
-  { id: 'upcoming', label: 'مواعيد العيادة القادمة', note: 'كل الحجوزات الجاية وحالتها' },
+  { id: 'upcoming', label: 'مواعيد العيادة القادمة', note: 'كل الحجوزات القادمة وحالتها' },
   { id: 'myschedule', label: 'مواعيدي', note: 'مواعيد الطبيب الشخصية — أسبوع وشهر' },
 ];
 

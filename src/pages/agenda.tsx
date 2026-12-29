@@ -400,8 +400,12 @@ export function TodayPage() {
                   {bookingPositions.has(booking.id) ? <span className="ag-q">دور {ar(bookingPositions.get(booking.id)!)}</span> : null}
                 </div>
                 <button className="ag-body" onClick={() => setActions(booking)}>
-                  <div className="ag-name">{booking.patient_name}</div>
-                  <div className="ag-type">{booking.visit_name}</div>
+                  {/* الاسم اللي الزيارة له: فرد من العيلة لو الحجز باسمه، وتحته صاحبة الملف */}
+                  <div className="ag-name">{booking.for_name || booking.patient_name}</div>
+                  <div className="ag-type">
+                    {booking.visit_name}
+                    {booking.for_name ? ` · لـ: ${booking.patient_name}` : ''}
+                  </div>
                   <div className="ag-tags">
                     {/* الغياب: علامة حمرا على الكارت تبان من بعيد في لستة اليوم */}
                     {booking.status === 'no_show' ? (

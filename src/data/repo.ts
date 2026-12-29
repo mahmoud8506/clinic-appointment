@@ -292,6 +292,25 @@ export const patientsRepoExtra = {
   },
 };
 
+/** أفراد العيلة على ملف المريضة: الاسم والقرابة، والحجز بيتم باسمهم. */
+export const familyRepo = {
+  async list(patientId: number): Promise<Array<{ id: number; name: string; relation: string }>> {
+    return q<{ id: number; name: string; relation: string }>(
+      'SELECT id, name, relation FROM family_members WHERE patient_id = ? ORDER BY id', [patientId]);
+  },
+  async add(patientId: number, name: string, relation = ''): Promise<number> {
+    const clean = name.trim();
+    if (clean.length < 2) throw new Error('اكتبي اسم فرد العيلة');
+    const rows = await q<{ id: number }>(
+      'INSERT INTO family_members (patient_id, name, relation, created_at) VALUES (?, ?, ?, ?) RETURNING id',
+      [patientId, clean, relation.trim(), stamp()]);
+    return Number(rows[0]?.id ?? 0);
+  },
+  async remove(id: number): Promise<void> {
+    await run('DELETE FROM family_members WHERE id = ?', [id]);
+  },
+};
+
 export const usersRepo = {
   async byUsername(username: string): Promise<User | undefined> {
     // The login accepts the same digits he was given: Arabic-Indic or Latin.
@@ -421,7 +440,7 @@ export const bookingsRepo = {
    */
   async create(input: {
     patient_id: number; visit_type_id: number; date: string; time: string;
-    notes?: string; source?: string; status?: BookingStatus;
+    notes?: string; source?: string; status?: BookingStatus; for_name?: string;
   }): Promise<number> {
     return getDriver().transaction(async () => {
       const capacity = (await clinicRepo.get()).slot_capacity;
@@ -430,9 +449,10 @@ export const bookingsRepo = {
         [input.date, input.time]);
       if (Number(taken[0]?.n ?? 0) >= capacity) throw new Error('هذا الموعد اكتمل، اختر وقتاً آخر');
       // مريضة واحدة، حجز واحد في اليوم — لو ليها حجز تاني في نفس اليوم مينفعش يتعمل واحد جديد
+      // حجز واحد في اليوم لنفس الشخص — لكن فرد من العيلة يقدر يحجز في نفس اليوم
       const sameDay = await q<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM bookings WHERE patient_id = ? AND date = ? AND status != 'cancelled'",
-        [input.patient_id, input.date]);
+        "SELECT COUNT(*) AS n FROM bookings WHERE patient_id = ? AND date = ? AND status != 'cancelled' AND for_name = ?",
+        [input.patient_id, input.date, (input.for_name ?? '').trim()]);
       if (Number(sameDay[0]?.n ?? 0) > 0) throw new Error('عندها حجز في نفس اليوم بالفعل');
       // النهاردة: مفيش حجز في وقت عدّى
       if (input.date === todayISO() && minutesOf(input.time) <= minutesOf(nowClock())) {
@@ -442,7 +462,7 @@ export const bookingsRepo = {
     });
   },
   async createUnlocked(input: {
-    patient_id: number; visit_type_id: number; date: string; time: string;
+    patient_id: number; visit_type_id: number; date: string; time: string; for_name?: string;
     notes?: string; source?: string; status?: BookingStatus;
   }): Promise<number> {
     return insertBooking(input);
@@ -648,7 +668,7 @@ async function nextRef(date: string, time: string): Promise<string> {
 
 async function insertBooking(input: {
   patient_id: number; visit_type_id: number; date: string; time: string;
-  notes?: string; source?: string; status?: BookingStatus;
+  notes?: string; source?: string; status?: BookingStatus; for_name?: string;
 }): Promise<number> {
   {
     const vt = await visitTypesRepo.get(input.visit_type_id);
@@ -659,10 +679,10 @@ async function insertBooking(input: {
     const source = input.source ?? 'staff';
     const fromPatient = source === 'patient' || source === 'guest';
     const status = input.status ?? (fromPatient ? 'pending' : 'booked');
-    await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    await run(`INSERT INTO bookings (ref, patient_id, visit_type_id, doctor_id, date, time, status, notes, price, source, created_at, for_name)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [ref, input.patient_id, input.visit_type_id, doctor?.id ?? null, input.date, input.time,
-        status, input.notes ?? '', vt?.price ?? null, source, stamp()]);
+        status, input.notes ?? '', vt?.price ?? null, source, stamp(), (input.for_name ?? '').trim()]);
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     const bookingId = Number(rows[0].id);
     await itemsRepo.syncServices(bookingId, input.visit_type_id);

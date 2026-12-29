@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useAppOptional } from '../App';
-import { bookingsRepo, clinicRepo, patientsRepo, patientsRepoExtra, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
+import { bookingsRepo, clinicRepo, familyRepo, patientsRepo, patientsRepoExtra, slotsRepo, usersRepo, visitTypesRepo, whatsapp } from '../data/repo';
 import { STATUS_LABEL, type BookingRow, type Clinic, type Patient, type PatientRow, type VisitType } from '../data/types';
 import { navigate } from '../router';
 import { Button, Card, Field, Header, QrImage, SectionTitle, StatusChip, useToast, Sheet } from '../ui/components';
@@ -41,6 +41,9 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
   const [hits, setHits] = useState<PatientRow[]>([]);
   /** آخر زيارة للمريضة اللي اتختارت — بتظهر تحت اسمعها في «حجز سريع» */
   const [lastVisit, setLastVisit] = useState<{ date: string; visit_name: string; visit_type_id: number } | null>(null);
+  /** الحجز باسم مين: فاضي = صاحبة الملف، أو اسم فرد من العيلة */
+  const [forName, setForName] = useState('');
+  const [family, setFamily] = useState<Array<{ id: number; name: string; relation: string }>>([]);
   const toast = useToast();
 
   // Live search while typing: name, file number or mobile.
@@ -69,6 +72,11 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
       if (visit) setTypeId((current) => current ?? visit.visit_type_id);
     }).catch(() => setLastVisit(null));
   }
+
+  useEffect(() => {
+    if (!isPatient || !session?.patientId) return;
+    familyRepo.list(session.patientId).then(setFamily).catch(() => setFamily([]));
+  }, [isPatient, session?.patientId]);
 
   useEffect(() => {
     (async () => {
@@ -198,6 +206,7 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
       const bookingId = await bookingsRepo.create({
         patient_id: id, visit_type_id: typeId, date, time, notes,
         source: isPatient ? 'patient' : guest ? 'guest' : 'staff',
+        for_name: forName,
       });
       if (guest) {
         const existingAccount = await usersRepo.forPatient(id);
@@ -306,6 +315,22 @@ export function BookingPage({ guest = false, patient = 0 }: { guest?: boolean; p
             <Icon name="alert" size={16} />
             لا توجد أنواع زيارة مضافة بعد، والحجز يحتاج نوعاً واحداً على الأقل. اطلبي من العيادة إضافته من الإعدادات ← أنواع الزيارة.
           </div>
+        ) : null}
+
+        {isPatient && family.length ? (
+          <>
+            <SectionTitle>الحجز باسم</SectionTitle>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <button className={`chip ${forName === '' ? 'chip-rose' : ''}`} onClick={() => setForName('')}>أنا</button>
+              {family.map((member) => (
+                <button
+                  key={member.id}
+                  className={`chip ${forName === member.name ? 'chip-plum' : ''}`}
+                  onClick={() => setForName(member.name)}
+                >{member.name}{member.relation ? ` — ${member.relation}` : ''}</button>
+              ))}
+            </div>
+          </>
         ) : null}
 
         <SectionTitle>نوع الزيارة</SectionTitle>

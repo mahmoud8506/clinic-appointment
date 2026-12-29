@@ -118,6 +118,8 @@ export interface LineItem {
 }
 
 export interface BookingRow extends Booking {
+  /** اسم اللي الزيارة له لو الحجز لفرد من العيلة — فاضي يعني الحجز لصاحبة الملف */
+  for_name?: string;
   patient_name: string;
   patient_phone: string;
   file_no: string;
