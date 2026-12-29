@@ -4,6 +4,7 @@ import { call, getToken, staffLogout, useSyncState } from './lib/sheet';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Appointments from './pages/Appointments';
+import WorkHours from './pages/WorkHours';
 import { SITE_NAME, displayName, pageTitle } from './lib/site';
 
 export interface ClinicInfo {
@@ -108,6 +109,8 @@ export default function App() {
         return <Home clinic={clinic} />;
       case '/appointments':
         return <Appointments />;
+      case '/settings':
+        return <WorkHours />;
       default:
         return (
           <div className="panel">

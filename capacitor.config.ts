@@ -8,7 +8,7 @@ const patient = process.env.VITE_APP_VARIANT === 'patient';
 
 const config: CapacitorConfig = {
   appId: patient ? 'com.clinic.appointment.patient' : 'com.clinic.appointment',
-  appName: patient ? 'عيادة المواعيد — المريضة' : 'عيادة المواعيد',
+  appName: patient ? 'My Clinic Appointment' : 'My Clinic Appointment',
   webDir: 'dist',
   server: { androidScheme: 'https' },
   android: { allowMixedContent: false },

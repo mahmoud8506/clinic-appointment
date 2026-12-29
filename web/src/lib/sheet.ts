@@ -1,7 +1,7 @@
 /**
- * The one place the staff site talks to the Google Sheet.
+ * The one place the staff site talks to the clinic database.
  *
- * Every sheet call costs about a second, so nothing here fires twice:
+ * Every call is a round trip, so nothing here fires twice:
  * - identical calls in flight are shared (one request, both callers wait on it),
  * - a successful result is kept for a short while and reused within the session,
  * - a page asks for the range it needs, nothing wider.
@@ -12,9 +12,13 @@
 import { useEffect, useState } from 'react';
 
 export interface SheetConfig {
+  /** Where the API lives. Fixed for this site; kept so a local run can point elsewhere. */
   url: string;
+  /** The clinic key he pastes once; it is not in the bundle. */
   key: string;
 }
+
+export const API_URL = '/api/rpc';
 
 export class SheetError extends Error {
   code: string;
@@ -34,12 +38,12 @@ export function getConfig(): SheetConfig {
     const raw = localStorage.getItem(CONFIG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as SheetConfig;
-      if (parsed?.url) return { url: parsed.url, key: parsed.key ?? '' };
+      if (parsed) return { url: parsed.url || API_URL, key: parsed.key ?? '' };
     }
   } catch {
     /* a broken stored config falls through to the empty one */
   }
-  return { url: '', key: '' };
+  return { url: API_URL, key: '' };
 }
 
 export function setConfig(config: SheetConfig): void {
@@ -121,48 +125,50 @@ interface CallOptions {
 
 async function post(event: string, payload: Record<string, unknown>, options: CallOptions): Promise<unknown> {
   const config = getConfig();
-  if (!config.url) throw new SheetError('no_config', 'لينك الشيت مش متسجل — يتسجل من صفحة الإعدادات.');
 
-  // Apps Script cannot read request headers, so the key and the token travel in
-  // the body. A cross-origin POST is only "simple" as text/plain, so the body
-  // goes as text and the reply is JSON inside it.
-  const requestBody: Record<string, unknown> = { event, sentAt: new Date().toISOString(), ...payload };
-  if (config.key) requestBody.clinicKey = config.key;
+  const body: Record<string, unknown> = { op: event, ...payload };
+  if (config.key) body.clinicKey = config.key;
   if (options.staff) {
     const token = getToken();
     if (!token) throw new SheetError('no_token', 'الجلسة انتهت — سجّل الدخول تاني.');
-    requestBody.clinicToken = token;
+    body.token = token;
   }
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(config.url, {
+    response = await fetch(config.url || API_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(requestBody),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
       signal: controller.signal,
-      redirect: 'follow',
     });
   } catch (error) {
-    throw new SheetError('network', 'مش قادر أوصل للشيت — اتأكد من النت.', error);
+    throw new SheetError('network', 'مش قادر أوصل للسيرفر — اتأكد من النت.', error);
   } finally {
     window.clearTimeout(timer);
   }
-  if (!response.ok) throw new SheetError('http', `الشيت رجّع ${response.status}.`);
 
-  const text = await response.text();
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    throw new SheetError('bad_response', 'رد الشيت مش مفهوم — يمكن اللينك غلط أو النشر محتاج صلاحية.', text.slice(0, 200));
+  if (response.status === 401) {
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new SheetError(data.error === 'bad_key' ? 'bad_key' : 'no_token', data.error === 'bad_key' ? 'مفتاح العيادة غلط.' : 'الجلسة انتهت — سجّل الدخول تاني.');
   }
-  const data = body as { ok?: boolean; error?: string; detail?: unknown };
-  if (data && data.ok === false) {
-    throw new SheetError(data.error ?? 'failed', `الشيت رفض الطلب: ${data.error ?? 'failed'}`, data.detail);
+  if (!response.ok) throw new SheetError('http', `السيرفر رجّع ${response.status}.`);
+
+  const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; row?: unknown } | null;
+  if (!data) throw new SheetError('bad_response', 'رد السيرفر مش مفهوم.');
+  if (data.ok === false) {
+    const code = data.error ?? 'failed';
+    const message =
+      code === 'slot_taken' ? 'الوقت ده اتحجز — اختاري وقت تاني.'
+      : code === 'conflict' ? 'الحجز اتغير من مكان تاني — أعد تحميل الصفحة.'
+      : code === 'bad_login' ? 'اسم المستخدم أو كلمة السر غلط.'
+      : code === 'bad_phone' ? 'رقم الموبايل ناقص.'
+      : `السيرفر رفض الطلب: ${code}`;
+    throw new SheetError(code, message, data.row);
   }
-  return body;
+  return data;
 }
 
 export async function call<T>(event: string, payload: Record<string, unknown> = {}, options: CallOptions = {}): Promise<T> {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getConfig, setConfig, staffLogin, type StaffSession } from '../lib/sheet';
+import { API_URL, getConfig, setConfig, staffLogin, type StaffSession } from '../lib/sheet';
 import type { Session } from '../App';
 import { SITE_NAME } from '../lib/site';
 
@@ -7,7 +7,6 @@ export default function Login({ onSignedIn }: { onSignedIn: (session: Session) =
   const stored = getConfig();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [url, setUrl] = useState(stored.url);
   const [key, setKey] = useState(stored.key);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -15,19 +14,19 @@ export default function Login({ onSignedIn }: { onSignedIn: (session: Session) =
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    if (!url.trim()) {
-      setError('لينك الشيت مطلوب الأول.');
+    if (!key.trim()) {
+      setError('مفتاح العيادة مطلوب الأول.');
       return;
     }
     setBusy(true);
     try {
-      setConfig({ url: url.trim(), key: key.trim() });
+      setConfig({ url: API_URL, key: key.trim() });
       const session: StaffSession = await staffLogin(username.trim(), password);
       onSignedIn({ role: session.role, name: session.name, permissions: session.permissions });
     } catch (failure) {
       const code = (failure as { code?: string }).code;
       if (code === 'bad_login') setError('اسم المستخدم أو كلمة السر غلط.');
-      else if (code === 'no_config') setError('لينك الشيت مش متسجل.');
+      else if (code === 'bad_key') setError('مفتاح العيادة غلط.');
       else setError((failure as Error).message || 'مش قادر أدخل.');
     } finally {
       setBusy(false);
@@ -52,18 +51,15 @@ export default function Login({ onSignedIn }: { onSignedIn: (session: Session) =
           <label className="label" htmlFor="p">كلمة السر</label>
           <input id="p" className="field" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </div>
-        {!stored.url && (
-          <details>
-            <summary className="meta" style={{ cursor: 'pointer' }}>إعداد الاتصال بالشيت (أول مرة بس)</summary>
+        {!stored.key && (
+          <details open>
+            <summary className="meta" style={{ cursor: 'pointer' }}>مفتاح العيادة (أول مرة بس على المتصفح ده)</summary>
             <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
               <div>
-                <label className="label" htmlFor="url">لينك الـWeb App</label>
-                <input id="url" className="field" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://script.google.com/macros/s/…/exec" />
-              </div>
-              <div>
-                <label className="label" htmlFor="key">المفتاح</label>
+                <label className="label" htmlFor="key">مفتاح العيادة</label>
                 <input id="key" className="field" dir="ltr" value={key} onChange={(e) => setKey(e.target.value)} />
               </div>
+              <div className="meta">بيتلزق مرة واحدة على كل متصفح، ومش محفوظ في الكود.</div>
             </div>
           </details>
         )}
