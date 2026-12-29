@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -291,6 +291,29 @@ export const MIGRATIONS: Record<number, string[]> = {
        can_add INTEGER NOT NULL DEFAULT 0,
        can_edit INTEGER NOT NULL DEFAULT 0,
        PRIMARY KEY (role, page)
+     )`,
+  ],
+  15: [
+    // مزامنة الموبايل مع الموقع: بصمة كل صف عشان نعرف اللي اتغيّر، وآخر نسخة
+    // من السيرفر عشان نقدر نقول مين أحدث، والخلافات محفوظة مش مضمونة.
+    `CREATE TABLE sync_mirror (
+       table_name TEXT NOT NULL,
+       key_value TEXT NOT NULL,
+       hash TEXT NOT NULL,
+       server_updated_at TEXT,
+       PRIMARY KEY (table_name, key_value)
+     )`,
+    `CREATE TABLE sync_meta (
+       key TEXT PRIMARY KEY,
+       value TEXT
+     )`,
+    `CREATE TABLE sync_conflicts (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       table_name TEXT NOT NULL,
+       key_value TEXT NOT NULL,
+       local_row TEXT,
+       server_row TEXT,
+       at TEXT NOT NULL
      )`,
   ],
 };

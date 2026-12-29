@@ -4,6 +4,7 @@ import { openDatabase } from './data/db';
 import { bookingsRepo, clinicRepo, noShowRepo, notificationsRepo, patientNotifsRepo, permissionsRepo } from './data/repo';
 import { notifyNow, syncReminders } from './lib/device-notify';
 import { flushOutbox } from './lib/sheet-sync';
+import { startAutoSync } from './lib/sync';
 import { databaseFile } from './data/db';
 import { backupsRepo } from './data/backups';
 import { clearSession, currentSession, type Session } from './auth';
@@ -264,6 +265,13 @@ export function App() {
     flushOutbox().catch(() => {});
     const timer = setInterval(() => { flushOutbox().catch(() => {}); }, 120000);
     return () => clearInterval(timer);
+  }, [ready]);
+
+  // الموقع: نفس الفكرة — مزامنة أول ما يفتح وكل دقيقتين، والتطبيق شغال على الجهاز
+  useEffect(() => {
+    if (!ready) return;
+    const stop = startAutoSync();
+    return stop;
   }, [ready]);
 
   // الغياب بيتحسب أول ما التطبيق يفتح: اللي عدّى عليه ساعتين ولسه ما حضرش

@@ -3,8 +3,8 @@ import { HeaderActions, useApp } from '../App';
 import { auditRepo, bookingsRepo, clearClinicData, clinicRepo, hoursRepo, zeroDatabase } from '../data/repo';
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
-import { readSharedDb, writeSharedDb } from '../data/shared-db';
-import { TursoDriver } from '../data/driver-turso';
+import { readSync } from '../data/sync-config';
+import { connectSync, disconnectSync, pendingCount, syncNow } from '../lib/sync';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
 import { WEEKDAYS, clock12, todayISO } from '../lib/format';
@@ -64,7 +64,7 @@ export function SettingsPage() {
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
           <RowLink icon="file" title="الشيت (Google Sheet)" subtitle="رابط الـ Web App — الكتابة منه للشيت، والشيت للقراءة بس" onClick={() => navigate('/settings-sheet')} />
-          <RowLink icon="users" title="الداتابيز المشتركة" subtitle="Turso — مقفولة لحد ما تحط الرابط والتوكن" onClick={() => navigate('/settings-shared')} />
+          <RowLink icon="users" title="الربط بالموقع" subtitle="مزامنة مع Turso — التطبيق بيفضل شغال من غير نت" onClick={() => navigate('/settings-shared')} />
           <RowLink icon="trash" title="مسح الحجوزات والزيارات" subtitle="يمسح الحجوزات وحالاتها والزيارات والإيراد — ملفات المرضى تفضل" onClick={() => setWipeOpen(true)} />
           <RowLink icon="alert" title="تصفير قاعدة البيانات" subtitle="يمسح كل حاجة: المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setZeroOpen(true)} />
           <RowLink icon="users" title="حسابات الفريق" subtitle="الطبيب والسكرتيرة" onClick={() => navigate('/team')} />
@@ -601,96 +601,109 @@ export function LogPage() {
 }
 
 /**
- * «الداتابيز المشتركة»: قاعدة واحدة للطبيب والسكرتيرة على أجهزة مختلفة.
- * السويتش بيبدأ مقفول، ومحدش بيقدر يشغّلها غير الدكتور بنفسه بعد ما يحط
- * رابط قاعدة Turso والتوكن. الرابط والتوكن بيتخزنوا على الجهاز بس.
+ * «الربط بالموقع»: التطبيق بيفضل شغال على قاعدة الجهاز، وبيرفع اللي بيتكتب
+ * للسيرفر أول ما النت يبقى موجود. تسجيل الدخول مرة واحدة بحساب الفريق،
+ * والتوكن بيتخزن على الجهاز بس.
  */
 export function SharedDbPage() {
   const toast = useToast();
-  const [config, setConfig] = useState(readSharedDb());
-  const [testing, setTesting] = useState(false);
-  const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [config, setConfig] = useState(readSync());
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [result, setResult] = useState('');
+  const [pending, setPending] = useState<number | null>(null);
 
-  const set = (patch: Partial<typeof config>) => {
-    setConfig((prev) => ({ ...prev, ...patch }));
-    setState('idle');
-  };
-  const ready = Boolean(config.url.trim() && config.token.trim());
-  const live = Boolean(config.enabled && ready);
+  useEffect(() => {
+    pendingCount().then(setPending).catch(() => setPending(null));
+  }, [config.enabled]);
 
-  async function test() {
-    if (!ready) { toast('حط الرابط والتوكن الأول'); return; }
-    setTesting(true);
-    setError('');
-    try {
-      await TursoDriver.ping(config.url.trim(), config.token.trim());
-      setState('ok');
-    } catch (caught) {
-      setState('fail');
-      setError(caught instanceof Error ? caught.message : 'مش قادر أوصل للقاعدة');
-    } finally {
-      setTesting(false);
+  async function connect() {
+    if (!config.server.trim() || !username.trim() || !password) {
+      setError('اكتب عنوان الموقع واسم المستخدم وكلمة السر');
+      return;
     }
+    setBusy(true); setError(''); setResult('');
+    const answer = await connectSync(config.server, username, password);
+    setBusy(false);
+    if (!answer.ok) {
+      setError(answer.message === 'bad_login' ? 'اسم المستخدم أو كلمة السر غلط' : (answer.message || 'مش قادر أدخل'));
+      return;
+    }
+    setConfig(readSync());
+    setPassword('');
+    toast(`اتربط بحساب ${answer.name ?? ''}`.trim());
+    const done = await syncNow();
+    setResult(done.ok ? `اتزامن: طلع ${done.pushed} واتنزل ${done.applied}` : `المزامنة: ${done.message}`);
+    pendingCount().then(setPending).catch(() => setPending(null));
   }
 
-  function save(enabled: boolean) {
-    const next = { url: config.url.trim(), token: config.token.trim(), enabled };
-    writeSharedDb(next);
-    setConfig(next);
-    toast(enabled ? 'اتحفظت. اقفل التطبيق وافتحه تاني عشان يشتغل على القاعدة المشتركة' : 'اتحفظت. المشاركة مقفولة');
+  async function runNow() {
+    setBusy(true); setError(''); setResult('');
+    const done = await syncNow();
+    setBusy(false);
+    setConfig(readSync());
+    setResult(done.ok ? `اتزامن: طلع ${done.pushed} واتنزل ${done.applied}${done.conflicts ? ` · ${done.conflicts} تعارض محفوظ` : ''}` : `المزامنة: ${done.message}`);
+    pendingCount().then(setPending).catch(() => setPending(null));
   }
+
+  const live = config.enabled && Boolean(config.token);
 
   return (
     <div>
-      <Header title="الداتابيز المشتركة" onBack backTo="/settings" actions={<HeaderActions />} />
+      <Header title="الربط بالموقع" onBack backTo="/settings" actions={<HeaderActions />} />
       <div className="screen">
         <Card>
           <div className="row-between">
             <div className="bold">الحالة</div>
-            <Chip tone={live ? 'green' : 'muted'}>{live ? 'مفعّلة' : 'مقفولة'}</Chip>
+            <Chip tone={live ? 'green' : 'muted'}>{live ? 'مربوط' : 'مش مربوط'}</Chip>
           </div>
           <div className="muted small" style={{ marginTop: 8 }}>
-            دلوقتي التطبيق بيشتغل على قاعدة الجهاز نفسه. لو شغّلت المشاركة، الطبيب والسكرتيرة بيشوفوا نفس
-            المواعيد على أجهزتهم، وأي تعديل من الطبيب يظهر للسكرتيرة.
+            التطبيق بيشتغل على قاعدة الجهاز طول الوقت، واللي بيتكتب فيها بيطلع للموقع أول ما النت يبقى
+            موجود — فالعيادة ما بتقفش لو النت قطع. اللي بيتكتب على الموقع بينزل هنا في نفس المزامنة.
           </div>
           <div className="muted tiny" style={{ marginTop: 8 }}>
-            عشان تشتغل محتاج حاجتين من لوحة Turso: رابط القاعدة (libsql://…) وتوكن بصلاحية قراءة وكتابة.
-            الاتنين بيتخزنوا على الجهاز بس، ومش بيتبعتوا لحد غير قاعدة Turso نفسها.
+            لو الجهاز قعد يوم كامل من غير نت: كل حاجة بتتسجل عليه، وأول ما يرجع النت بتطلع كلها مرة واحدة.
+            لو نفس الحجز اتعدل في الجهاز وعلى الموقع، الأحدث وقتاً هو اللي بيفضل، والنسخة التانية بتتحفظ في
+            الجهاز ومش بتتمسح.
           </div>
-        </Card>
-
-        <SectionTitle meta="من لوحة Turso ← القاعدة ← Connect">بيانات الاتصال</SectionTitle>
-        <Card>
-          <Field label="رابط القاعدة" value={config.url} onChange={(value) => set({ url: value })} placeholder="libsql://clinic-xxxx.turso.io" />
-          <div style={{ marginTop: 10 }}>
-            <Field label="التوكن" value={config.token} onChange={(value) => set({ token: value })} placeholder="eyJhbGciOi…" type="password" />
-          </div>
-          <div className="row" style={{ gap: 8, marginTop: 12 }}>
-            <Button variant="ghost" block onClick={test} disabled={testing || !ready}>
-              {testing ? 'جارٍ الاختبار…' : 'اختبار الاتصال'}
-            </Button>
-            <Button variant="ghost" block onClick={() => save(config.enabled)} disabled={!ready}>حفظ</Button>
-          </div>
-          {state === 'ok' ? <div className="notice" style={{ marginTop: 10 }}><Icon name="check" size={16} />الاتصال شغال — القاعدة ردّت</div> : null}
-          {state === 'fail' ? <div className="notice" style={{ marginTop: 10 }}><Icon name="alert" size={16} />{error || 'الاتصال فشل'}</div> : null}
-        </Card>
-
-        <SectionTitle>التشغيل</SectionTitle>
-        <Card>
-          <div className="muted small">
-            التشغيل بيحوّل التطبيق للقاعدة المشتركة بعد إعادة الفتح. اقفله الأول، وقبل ما تشغّله خُد نسخة
-            احتياطية من «النسخ الاحتياطي».
-          </div>
-          <div style={{ marginTop: 12 }}>
-            {live
-              ? <Button variant="ghost" block onClick={() => save(false)}>إقفال المشاركة والرجوع لقاعدة الجهاز</Button>
-              : <Button block onClick={() => save(true)} disabled={!ready || state !== 'ok'}>تشغيل المشاركة</Button>}
-          </div>
-          {!live && state !== 'ok' ? (
-            <div className="muted tiny" style={{ marginTop: 8 }}>زرار التشغيل بيفتح بعد ما «اختبار الاتصال» ينجح.</div>
+          {live ? (
+            <div className="muted tiny" style={{ marginTop: 8 }}>
+              {config.lastSyncAt ? `آخر مزامنة: ${config.lastSyncAt}` : 'لسه ما اتزامنش'} · {pending === null ? '—' : `${pending} صف مستني يطلع`}
+            </div>
           ) : null}
         </Card>
+
+        <SectionTitle meta="نفس حساب الفريق اللي على الموقع">بيانات الدخول</SectionTitle>
+        <Card>
+          <Field label="عنوان الموقع" value={config.server} onChange={(value) => setConfig({ ...config, server: value })} placeholder="https://dr-mmclinic.pages.dev" />
+          <div style={{ marginTop: 10 }}>
+            <Field label="اسم المستخدم" value={username} onChange={setUsername} placeholder="mahmoud" />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <Field label="كلمة السر" value={password} onChange={setPassword} type="password" placeholder="••••••" />
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Button block onClick={connect} disabled={busy}>{busy ? 'جارٍ الربط…' : 'ربط ومزامنة'}</Button>
+          </div>
+          {error ? <div className="notice" style={{ marginTop: 10 }}><Icon name="alert" size={16} />{error}</div> : null}
+          {result ? <div className="notice" style={{ marginTop: 10 }}><Icon name="check" size={16} />{result}</div> : null}
+        </Card>
+
+        {live ? (
+          <>
+            <SectionTitle>التشغيل</SectionTitle>
+            <Card>
+              <Button variant="ghost" block onClick={runNow} disabled={busy}>{busy ? 'جارٍ المزامنة…' : 'زامن دلوقتي'}</Button>
+              <div style={{ marginTop: 10 }}>
+                <Button variant="ghost" block onClick={() => { disconnectSync(); setConfig(readSync()); toast('اتفصل عن الموقع. البيانات فضلت على الجهاز'); }}>
+                  فصل الربط
+                </Button>
+              </div>
+            </Card>
+          </>
+        ) : null}
       </div>
     </div>
   );
