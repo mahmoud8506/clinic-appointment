@@ -1,0 +1,31 @@
+name: apply-changes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in changes.tgz changes2.tgz; do
+            if [ -f "$f" ]; then echo "extracting $f"; tar xzf "$f" -C . ; fi
+          done
+          rm -f changes.tgz changes2.tgz
+          ls -la
+      - run: |
+          test -f resources/auraob-icon/res/mipmap-xxxhdpi/ic_launcher.png && echo "icon present"
+          test -f web/api/rpc.js && echo "api present"
+          grep -n "appName" capacitor.config.ts
+          grep -n '"postinstall"' package.json
+          grep -n "flex-wrap: wrap" src/styles.css | head -3
+      - run: |
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "clinic: AuraOB icon and app name, header wrap fix, web app on Turso API" || echo "nothing to commit"
+          git push
