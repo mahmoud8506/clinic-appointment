@@ -179,6 +179,7 @@ export async function syncNow(): Promise<SyncResult> {
     stage = 'apply';
     let applied = 0;
     let skipped = 0;
+    const retry: Array<{ map: TableMap; key: string; names: string[]; values: SqlValue[]; updates: string; setValues: SqlValue[] }> = [];
     let failure = '';
     const tables = (response.tables ?? {}) as Record<string, Array<Record<string, SqlValue>>>;
     for (const map of TABLES) {
@@ -196,13 +197,20 @@ export async function syncNow(): Promise<SyncResult> {
         for (const column of columns) {
           if (column === 'rev' || column === 'updated_at') continue;
           if (!(column in remoteRow)) continue;
-          const value = remoteRow[column];
+          const raw = remoteRow[column] as unknown;
+          // قاعدة البيانات بترجع بعض القيم كأوبجكت (تاريخ/بلوب): بنحولها لنص
+          // بدل ما الربط يفشل ويضيع الصف.
+          const value: SqlValue = raw === null || raw === undefined
+            ? null
+            : typeof raw === 'object'
+              ? JSON.stringify(raw)
+              : (raw as SqlValue);
           names.push(column);
-          values.push(value === undefined ? null : (value as SqlValue));
+          values.push(value);
         }
         if (!names.length) continue;
         const updates = names.filter((column) => column !== map.key).map((column) => `${column} = ?`).join(', ');
-        const setValues = names.filter((column) => column !== map.key).map((column) => (remoteRow[column] === undefined ? null : (remoteRow[column] as SqlValue)));
+        const setValues = names.filter((column) => column !== map.key).map((column, index) => values[index + (names[0] === map.key ? 1 : 0)] ?? null);
         try {
           const exists = await driver.query(`SELECT 1 FROM ${map.local} WHERE ${map.key} = ?`, [key]);
           if (exists.length && updates) {
@@ -215,9 +223,10 @@ export async function syncNow(): Promise<SyncResult> {
           }
           applied += 1;
         } catch (error) {
-          // صف واحد ما ينفعش يتحفظ هنا (مثلاً مرجع مش موجود): بنسجله ونكمل.
-          skipped += 1;
-          if (!failure) failure = `${map.local}: ${error instanceof Error ? error.message : 'error'}`;
+          // صف واحد ما ينفعش يتحفظ هنا (مثلاً مرجع لسه ما نزلش): بنأجله لآخر
+          // المزامنة بدل ما نضيعه.
+          retry.push({ map, key, names, values, updates, setValues });
+          if (!failure) failure = `${map.local}: ${(error as { message?: string })?.message ?? JSON.stringify(error).slice(0, 120)}`;
           continue;
         }
 
@@ -228,6 +237,24 @@ export async function syncNow(): Promise<SyncResult> {
           'INSERT INTO sync_mirror (table_name, key_value, hash, server_updated_at) VALUES (?, ?, ?, ?)',
           [map.remote, key, hash, String(remoteRow.updated_at ?? '')],
         );
+      }
+    }
+
+    // محاولة تانية للصفوف اللي فشلت في الأول (مراجع جت متأخرة).
+    for (const item of retry) {
+      try {
+        const exists = await driver.query(`SELECT 1 FROM ${item.map.local} WHERE ${item.map.key} = ?`, [item.key]);
+        if (exists.length && item.updates) {
+          await driver.run(`UPDATE ${item.map.local} SET ${item.updates} WHERE ${item.map.key} = ?`, [...item.setValues, item.key]);
+        } else if (!exists.length) {
+          await driver.run(
+            `INSERT INTO ${item.map.local} (${item.names.join(', ')}) VALUES (${item.names.map(() => '?').join(', ')})`,
+            item.values,
+          );
+        }
+        applied += 1;
+      } catch {
+        skipped += 1;
       }
     }
 
