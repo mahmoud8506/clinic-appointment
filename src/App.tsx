@@ -16,13 +16,15 @@ import type { Clinic } from './data/types';
 import { ar } from './lib/format';
 import { DEFAULT_PERMS, allows, pageOfRoute, type PageId, type Perm, type PermAction, type PermRole } from './lib/permissions';
 import { LoginPage } from './pages/login';
+import { LockScreen } from './pages/lock';
+import { hasPasscode } from './lib/passcode';
 import { SetupPage } from './pages/setup';
 import { DashboardPage } from './pages/dashboard';
 import { TodayPage, QueuePage } from './pages/agenda';
 import { PatientsPage, PatientFilePage } from './pages/patients';
 import { BookingPage, PassPage } from './pages/booking';
 import { DoctorsPage, TeamPage } from './pages/team';
-import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage, SheetSettingsPage } from './pages/settings';
+import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage, SheetSettingsPage, PasscodePage, BookingQrPage } from './pages/settings';
 import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
 import { ClosePage } from './pages/close';
@@ -145,6 +147,8 @@ function renderRoute(route: string): ReactNode {
     case 'settings-backup': return <BackupPage />;
     case 'settings-log': return <LogPage />;
     case 'settings-shared': return <SharedDbPage />;
+    case 'settings-lock': return <PasscodePage />;
+    case 'settings-qr': return <BookingQrPage />;
     case 'settings-sheet': return <SheetSettingsPage />;
     case 'revenue': return <RevenuePage />;
     case 'close': return <ClosePage />;
@@ -230,6 +234,7 @@ function StaffNav({ route, perms }: { route: string; perms: Record<PageId, Perm>
 }
 
 export function App() {
+  const [locked, setLocked] = useState(() => hasPasscode());
   const [ready, setReady] = useState(false);
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [session, setSession] = useState<Session | null>(currentSession());
@@ -350,6 +355,15 @@ export function App() {
     return (
       <div className="app" style={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}>
         <span className="muted">جارٍ تحميل البيانات…</span>
+      </div>
+    );
+  }
+
+  // القفل بيتعرض قبل أي حاجة: مفيش مرضى ولا مواعيد قبل الرقم السري.
+  if (locked) {
+    return (
+      <div className="app">
+        <LockScreen onOpen={() => setLocked(false)} />
       </div>
     );
   }

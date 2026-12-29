@@ -4,6 +4,8 @@ import { auditRepo, bookingsRepo, clearClinicData, clinicRepo, hoursRepo, zeroDa
 import { databaseFile, getDriver, replaceDatabaseFile } from '../data/db';
 import { backupsRepo } from '../data/backups';
 import { readSync } from '../data/sync-config';
+import { clearPasscode, hasPasscode, savePasscode } from '../lib/passcode';
+import { qrDataUrl } from '../lib/qr';
 import { connectSync, disconnectSync, pendingCount, syncNow } from '../lib/sync';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
@@ -16,7 +18,6 @@ import { Icon } from '../ui/icons';
 import { HoursEditor, hoursProblems } from '../ui/hours-editor';
 import { ar, countNoun, longDate, nounAr } from '../lib/format';
 import { formatPhone } from '../data/repo';
-import { qrDataUrl } from '../lib/qr';
 import type { Clinic } from '../data/types';
 import { downloadFile, readLogo } from '../lib/image';
 import { navigate } from '../router';
@@ -64,6 +65,8 @@ export function SettingsPage() {
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
           <RowLink icon="file" title="الشيت (Google Sheet)" subtitle="رابط الـ Web App — الكتابة منه للشيت، والشيت للقراءة بس" onClick={() => navigate('/settings-sheet')} />
+          <RowLink icon="lock" title="قفل التطبيق" subtitle="رقم سري يفتح بيه البرنامج على الموبايل" onClick={() => navigate('/settings-lock')} />
+          <RowLink icon="qr" title="QR الحجز" subtitle="كود يفتح صفحة الحجز — للكارت وفيسبوك" onClick={() => navigate('/settings-qr')} />
           <RowLink icon="users" title="الربط بالموقع" subtitle="مزامنة مع Turso — التطبيق بيفضل شغال من غير نت" onClick={() => navigate('/settings-shared')} />
           <RowLink icon="trash" title="مسح الحجوزات والزيارات" subtitle="يمسح الحجوزات وحالاتها والزيارات والإيراد — ملفات المرضى تفضل" onClick={() => setWipeOpen(true)} />
           <RowLink icon="alert" title="تصفير قاعدة البيانات" subtitle="يمسح كل حاجة: المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setZeroOpen(true)} />
@@ -595,6 +598,102 @@ export function LogPage() {
           ))}
           {rows.length === 0 ? <Card className="center muted">لا توجد تغييرات مسجلة</Card> : null}
         </div>
+      </div>
+    </div>
+  );
+}
+
+
+/** قفل التطبيق: رقم سري على الجهاز. */
+export function PasscodePage() {
+  const toast = useToast();
+  const [on, setOn] = useState(() => hasPasscode());
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState('');
+
+  async function turnOn() {
+    if (pin.length < 4) { setError('الرقم لازم 4 أرقام على الأقل'); return; }
+    if (pin !== again) { setError('الرقمين مش زي بعض'); return; }
+    await savePasscode(pin);
+    setOn(true); setPin(''); setAgain(''); setError('');
+    toast('القفل اتشغّل — هيتطلب الرقم أول ما تفتح التطبيق');
+  }
+
+  function turnOff() {
+    clearPasscode();
+    setOn(false);
+    toast('القفل اتقفل');
+  }
+
+  return (
+    <div>
+      <Header title="قفل التطبيق" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <Card>
+          <div className="row-between">
+            <div className="bold">الحالة</div>
+            <Chip tone={on ? 'green' : 'muted'}>{on ? 'مقفول' : 'مفتوح'}</Chip>
+          </div>
+          <div className="muted small" style={{ marginTop: 8 }}>
+            الرقم بيتحفظ على الجهاز كبصمة مش كرقم، ومش بيطلع لأي مكان. القفل بيمنع أي حد يفتح
+            التطبيق ويشوف المرضى لو الموبايل اتفتح في إيده.
+          </div>
+        </Card>
+
+        <SectionTitle>{on ? 'تغيير الرقم' : 'تشغيل القفل'}</SectionTitle>
+        <Card>
+          <Field label="الرقم السري" value={pin} onChange={(value) => { setPin(value.replace(/\D/g, '').slice(0, 8)); setError(''); }} inputMode="numeric" placeholder="4 أرقام أو أكتر" />
+          <div style={{ marginTop: 10 }}>
+            <Field label="تأكيد الرقم" value={again} onChange={(value) => { setAgain(value.replace(/\D/g, '').slice(0, 8)); setError(''); }} inputMode="numeric" />
+          </div>
+          {error ? <div className="notice" style={{ marginTop: 10 }}><Icon name="alert" size={16} />{error}</div> : null}
+          <div style={{ marginTop: 12 }}>
+            <Button block onClick={turnOn}>{on ? 'حفظ الرقم الجديد' : 'تشغيل القفل'}</Button>
+          </div>
+          {on ? (
+            <div style={{ marginTop: 10 }}>
+              <Button variant="ghost" block onClick={turnOff}>إقفال الميزة (شيل الرقم)</Button>
+            </div>
+          ) : null}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** QR الحجز: كود يفتح صفحة الحجز على الموقع. */
+export function BookingQrPage() {
+  const toast = useToast();
+  const config = readSync();
+  const [url, setUrl] = useState(config.server || 'https://dr-mmclinic.pages.dev');
+  const [image, setImage] = useState('');
+
+  useEffect(() => {
+    qrDataUrl(url.trim()).then(setImage).catch(() => setImage(''));
+  }, [url]);
+
+  return (
+    <div>
+      <Header title="QR الحجز" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <Card>
+          <div className="muted small">
+            الكود ده بيفتح صفحة حجز المريضة على الموقع. اطبعه على كارت العيادة أو حطه في صورة
+            فيسبوك، والمريضة تمسحه بكاميرا الموبايل وتحجز لوحدها.
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <Field label="رابط صفحة الحجز" value={url} onChange={setUrl} placeholder="https://dr-mmclinic.pages.dev" />
+          </div>
+        </Card>
+
+        <SectionTitle meta="امسحه بالكاميرا">الكود</SectionTitle>
+        <Card>
+          {image ? <img src={image} alt="QR الحجز" style={{ width: '100%', maxWidth: 320, display: 'block', margin: '0 auto' }} /> : <div className="muted center">جارٍ الرسم…</div>}
+          <div style={{ marginTop: 12 }}>
+            <Button variant="ghost" block onClick={() => { navigator.clipboard?.writeText(url.trim()); toast('الرابط اتنسخ'); }}>نسخ الرابط</Button>
+          </div>
+        </Card>
       </div>
     </div>
   );

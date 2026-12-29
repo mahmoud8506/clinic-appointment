@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { revenueRepo } from '../data/repo';
+import { getDriver } from '../data/db';
+import { openWhatsApp } from '../lib/whatsapp-open';
 import { navigate } from '../router';
 import { Button, Card, Chip, Field, Header, SectionTitle, Tabs, useToast } from '../ui/components';
 import { InvoiceSheet } from '../ui/invoice';
@@ -13,7 +15,7 @@ import { downloadFile } from '../lib/image';
 type Summary = { total: number; collected: number; billed: number; remaining: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }>; visits: VisitRow[] };
 
 export function RevenuePage() {
-  const { canSeeMoney } = useApp();
+  const { canSeeMoney, clinic } = useApp();
   const today = todayISO();
   const [tab, setTab] = useState<'day' | 'week' | 'month' | 'custom'>('month');
   const [summary, setSummary] = useState<Summary>({ total: 0, collected: 0, billed: 0, remaining: 0, count: 0, average: 0, byType: [], visits: [] });
@@ -66,6 +68,31 @@ export function RevenuePage() {
     );
   }
 
+  /** تقرير الأسبوع على واتساب: رسالة جاهزة للطبيب نفسه — واتساب هو اللي يبعتها بضغطة. */
+  async function weeklyOnWhatsApp() {
+    if (!clinic.phone) { toast('ضيف رقم تليفون العيادة من بيانات العيادة الأول'); return; }
+    const end = todayISO();
+    const start = addDays(end, -6);
+    const db = getDriver();
+    const counts = await db.query<{ total: number; no_show: number; cancelled: number }>(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END) AS no_show,
+              SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+         FROM bookings WHERE date >= ? AND date <= ? AND deleted = 0`, [start, end]);
+    const totals = await revenueRepo.summary(start, end);
+    const rows = counts[0] ?? { total: 0, no_show: 0, cancelled: 0 };
+    const text = [
+      `تقرير الأسبوع — ${clinic.name || 'العيادة'}`,
+      `من ${longDate(start)} إلى ${longDate(end)}`,
+      `الحجوزات: ${ar(Number(rows.total ?? 0))}`,
+      `لم تحضر: ${ar(Number(rows.no_show ?? 0))}`,
+      `ملغية: ${ar(Number(rows.cancelled ?? 0))}`,
+      `الإيراد: ${money(totals.total)}`,
+      `المحصّل: ${money(totals.collected)}`,
+    ].join('\n');
+    openWhatsApp(clinic.phone, text);
+  }
+
   const max = Math.max(1, ...summary.byType.map((item) => item.total));
   const change = previous.total ? Math.round(((summary.total - previous.total) / previous.total) * 100) : 0;
   const monthName = MONTHS[parseISO(today).getMonth()];
@@ -83,6 +110,9 @@ export function RevenuePage() {
           toast('تم تصدير التقرير');
         }} aria-label="تصدير"><Icon name="download" size={18} /></button><HeaderActions /></>}
       />
+      <div className="screen" style={{ paddingBottom: 0 }}>
+        <Button variant="ghost" block onClick={weeklyOnWhatsApp}>تقرير الأسبوع على واتساب</Button>
+      </div>
       <div className="screen">
         <Tabs
           value={tab}
