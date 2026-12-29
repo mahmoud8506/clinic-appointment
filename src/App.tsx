@@ -23,6 +23,7 @@ import { DoctorsPage, TeamPage } from './pages/team';
 import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage } from './pages/settings';
 import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
+import { ClosePage } from './pages/close';
 import { PortalPage } from './pages/portal';
 import { AccountPage } from './pages/account';
 import { ScanPage } from './pages/scan';
@@ -143,6 +144,7 @@ function renderRoute(route: string): ReactNode {
     case 'settings-log': return <LogPage />;
     case 'settings-shared': return <SharedDbPage />;
     case 'revenue': return <RevenuePage />;
+    case 'close': return <ClosePage />;
     case 'portal': return <PortalPage />;
     case 'account': return <AccountPage />;
     case 'permissions': return <PermissionsPage />;

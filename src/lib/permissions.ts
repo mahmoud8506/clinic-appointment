@@ -111,6 +111,8 @@ export function pageOfRoute(head: string): PageId {
       return 'team';
     case 'revenue':
       return 'revenue';
+    case 'close':
+      return 'today';
     case 'permissions':
       return 'permissions';
     case 'scan':

@@ -136,6 +136,8 @@ export interface Visit {
 
 export interface VisitRow extends Visit {
   visit_name: string;
+  /** اللي اتقبض على الزيارة دي فعلًا */
+  paid?: number;
   /** اسم المريضة — أول حاجة في صف «زيارات الفترة» */
   patient_name?: string;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { signInPatient, signInStaff, type Session } from '../auth';
-import { patientsRepo, usersRepo } from '../data/repo';
+import { bookingsRepo, patientsRepo, usersRepo } from '../data/repo';
 import type { Clinic } from '../data/types';
 import { navigate } from '../router';
 import { IS_PATIENT_APP } from '../lib/variant';
@@ -42,6 +42,7 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [signup, setSignup] = useState(false);
+  const [reset, setReset] = useState(false);
   const toast = useToast();
 
   async function staffLogin() {
@@ -114,6 +115,7 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
               {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
               <Button block onClick={patientLogin} disabled={busy || !phone || !patientPassword}>دخول</Button>
               <button className="btn-plain" onClick={() => setSignup(true)}>ليس لديك حساب؟ أنشئ حساباً</button>
+              <button className="btn-plain" onClick={() => setReset(true)}>نسيت كلمة السر؟ استعيديها برقم الحجز</button>
               <Button variant="ghost" block onClick={() => navigate('/guest')}><Icon name="plus" size={16} />احجزي من غير حساب</Button>
               <Card className="flat" style={{ background: '#fff9fb' }}>
                 <div className="row small muted" style={{ alignItems: 'flex-start' }}>
@@ -138,6 +140,17 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
       ) : null}
       {clinic.phone ? <div className="lock-note">للتواصل: {clinic.phone}</div> : null}
 
+      <ResetSheet
+        open={reset}
+        onClose={() => setReset(false)}
+        onDone={async (newPhone, newPassword) => {
+          setReset(false);
+          setPhone(newPhone);
+          setPatientPassword(newPassword);
+          toast('تم تغيير كلمة السر — ادخلي بيها');
+        }}
+      />
+
       <SignupSheet
         open={signup}
         onClose={() => setSignup(false)}
@@ -156,6 +169,55 @@ export function LoginPage({ clinic, onSignedIn }: { clinic: Clinic; onSignedIn: 
         }}
       />
     </div>
+  );
+}
+
+/**
+ * استعادة كلمة السر: المريضة تثبت إنها هي برقم موبايلها ورقم حجز ليها،
+ * وبعدها تختار كلمة سر جديدة. مفيش رسالة ولا كود، فالحجز نفسه هو الإثبات.
+ */
+function ResetSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (phone: string, password: string) => void }) {
+  const [phone, setPhone] = useState('');
+  const [ref, setRef] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError('');
+    setBusy(true);
+    try {
+      const cleaned = phone.replace(/\D/g, '');
+      if (cleaned.length < 8) throw new Error('اكتبي رقم الموبايل كامل');
+      if (ref.trim().length < 3) throw new Error('اكتبي رقم الحجز زي ما هو على الكارت');
+      const booking = await bookingsRepo.byRef(ref.trim().toUpperCase());
+      const patient = await patientsRepo.byPhone(cleaned);
+      if (!booking || !patient || Number(booking.patient_id) !== Number(patient.id)) {
+        throw new Error('رقم الحجز مش على نفس الموبايل — راجعي الكارت أو كلمي العيادة');
+      }
+      if (password.trim().length < 4) throw new Error('كلمة السر ٤ حروف أو أرقام على الأقل');
+      const account = await usersRepo.forPatient(patient.id);
+      if (account) await usersRepo.setPassword(account.id, password.trim());
+      else await usersRepo.create({ role: 'patient', name: patient.name, username: cleaned, password: password.trim(), patient_id: patient.id });
+      onDone(cleaned, password.trim());
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="استعادة كلمة السر">
+      <div className="stack">
+        <Field label="رقم الموبايل" value={phone} onChange={setPhone} inputMode="tel" placeholder="01xxxxxxxxx" />
+        <Field label="رقم الحجز" value={ref} onChange={setRef} placeholder="مثال: A-28-2" />
+        <Field label="كلمة السر الجديدة" value={password} onChange={setPassword} type="password" eye placeholder="٤ حروف أو أرقام" />
+        {error ? <div className="notice"><Icon name="alert" size={16} />{error}</div> : null}
+        <Button block onClick={submit} disabled={busy || !phone || !ref || !password}>تغيير كلمة السر</Button>
+        <div className="muted tiny center">بنستخدم رقم الحجز اللي على الكارت عشان نتأكد إنه كارتك انتي.</div>
+      </div>
+    </Sheet>
   );
 }
 

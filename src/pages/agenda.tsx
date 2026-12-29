@@ -352,6 +352,11 @@ export function TodayPage() {
 
         {/* سطر اليوم: نفس المكوّن اللي في الرئيسية */}
         <DayActionsRow date={date} total={dayTotal} />
+        <div style={{ marginTop: 10 }}>
+          <button className="btn-plain bold" onClick={() => navigate('/close')} style={{ color: 'var(--plum)' }}>
+            <Icon name="alert" size={15} /> تقفيل اليوم — عدد الحضور والغياب والإيراد
+          </button>
+        </div>
         <div className="ag-stats-row five">
           {strip.map((cell) => (
             <button
@@ -573,6 +578,7 @@ export function QueuePage() {
   const numberFor = (id: number) => (inRoom ? 2 : 1) + shownOrder.indexOf(id);
 
   async function completeCurrent() {
+    // «تمت الزيارة» لللي في الكشف بس — اللي لسه مستنية دورها ما تتقفلش بالغلط
     if (!current || current.status !== 'in_room') return;
     setBusy(true);
     await bookingsRepo.complete(current.id);

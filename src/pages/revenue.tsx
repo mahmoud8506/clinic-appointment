@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { revenueRepo } from '../data/repo';
+import { navigate } from '../router';
 import { Button, Card, Chip, Field, Header, SectionTitle, Tabs, useToast } from '../ui/components';
 import { InvoiceSheet } from '../ui/invoice';
 import type { VisitRow } from '../data/types';
@@ -8,13 +9,13 @@ import { Icon } from '../ui/icons';
 import { MONTHS, ar, isoOf, longDate, money, parseISO, todayISO } from '../lib/format';
 import { downloadFile } from '../lib/image';
 
-type Summary = { total: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }>; visits: VisitRow[] };
+type Summary = { total: number; collected: number; billed: number; remaining: number; count: number; average: number; byType: Array<{ name: string; total: number; count: number }>; visits: VisitRow[] };
 
 export function RevenuePage() {
   const { canSeeMoney } = useApp();
   const today = todayISO();
   const [tab, setTab] = useState<'day' | 'month' | 'custom'>('month');
-  const [summary, setSummary] = useState<Summary>({ total: 0, count: 0, average: 0, byType: [], visits: [] });
+  const [summary, setSummary] = useState<Summary>({ total: 0, collected: 0, billed: 0, remaining: 0, count: 0, average: 0, byType: [], visits: [] });
   const [invoice, setInvoice] = useState<VisitRow | null>(null);
   const [previous, setPrevious] = useState<{ total: number; count: number }>({ total: 0, count: 0 });
   const [from, setFrom] = useState(isoOf(new Date(parseISO(today).getFullYear(), parseISO(today).getMonth(), 1)));
@@ -87,11 +88,21 @@ export function RevenuePage() {
 
         <div className="stack" style={{ marginTop: 12 }}>
           <Card>
-            <div className="muted small bold">إجمالي الإيراد · {tab === 'day' ? 'اليوم' : tab === 'month' ? monthName : 'الفترة'}</div>
-            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--rose)', margin: '4px 0 8px' }}>{money(summary.total)}</div>
+            <div className="muted small bold">الإيراد المحصّل · {tab === 'day' ? 'اليوم' : tab === 'month' ? monthName : 'الفترة'}</div>
+            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--rose)', margin: '4px 0 8px' }}>{money(summary.collected)}</div>
             <div className="wrap" style={{ justifyContent: 'flex-start' }}>
               <span className="chip chip-plum tiny">{ar(summary.count)} زيارة مكتملة</span>
-              <span className="chip tiny">متوسط الزيارة {money(summary.average)}</span>
+              <span className="chip tiny">المطلوب {money(summary.billed)}</span>
+              <span className={`chip tiny ${summary.remaining ? 'chip-rose' : ''}`}>الباقي {money(summary.remaining)}</span>
+            </div>
+          </Card>
+          <Card className="tight" onClick={() => navigate('/close')} style={{ cursor: 'pointer' }}>
+            <div className="row-between">
+              <div>
+                <div className="bold">تقفيل اليوم</div>
+                <div className="muted small">عدد الحضور، عدد الغياب، والإيراد</div>
+              </div>
+              <Icon name="back" size={18} />
             </div>
           </Card>
         </div>
@@ -157,7 +168,12 @@ export function RevenuePage() {
                     {visit.visit_name} · {longDate(visit.date)}
                   </div>
                 </div>
-                <span className="bold" style={{ color: 'var(--rose)', whiteSpace: 'nowrap', flexShrink: 0 }}>{money(visit.price)}</span>
+                <span style={{ whiteSpace: 'nowrap', flexShrink: 0, textAlign: 'left' }}>
+                  <span className="bold" style={{ color: 'var(--rose)', display: 'block' }}>{money(visit.price)}</span>
+                  <span className="tiny" style={{ color: (visit.paid ?? 0) >= Number(visit.price ?? 0) ? 'var(--green)' : 'var(--muted)' }}>
+                    {(visit.paid ?? 0) >= Number(visit.price ?? 0) ? 'مدفوعة' : `دفعت ${money(visit.paid ?? 0)}`}
+                  </span>
+                </span>
               </div>
             </Card>
           ))}

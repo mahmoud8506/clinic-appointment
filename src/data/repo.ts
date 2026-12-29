@@ -682,10 +682,48 @@ export const visitsRepo = {
   },
 };
 
+/**
+ * الدفعات: كل مبلغ قبضته العيادة، مربوط بالحجز (قبل الزيارة) وبالزيارة (بعدها).
+ * الإيراد اللي بيتقرا في التقارير هو مجموع اللي اتدفع فعلًا، مش سعر الزيارة.
+ */
+export const paymentsRepo = {
+  async add(input: { bookingId?: number | null; visitId?: number | null; amount: number; method?: string; date?: string }): Promise<number> {
+    const amount = Math.round(Number(input.amount));
+    if (!Number.isFinite(amount) || amount === 0) throw new Error('اكتب مبلغ صحيح');
+    const rows = await q<{ id: number }>(
+      'INSERT INTO payments (visit_id, booking_id, amount, method, date) VALUES (?, ?, ?, ?, ?) RETURNING id',
+      [input.visitId ?? null, input.bookingId ?? null, amount, input.method ?? 'cash', input.date ?? new Date().toISOString().slice(0, 10)]);
+    await auditRepo.add('staff', 'تسجيل دفعة', 'booking', String(input.bookingId ?? input.visitId ?? ''), String(amount));
+    return Number(rows[0]?.id ?? 0);
+  },
+  async paidForBooking(bookingId: number): Promise<number> {
+    const rows = await q<{ total: number | null }>(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE booking_id = ?', [bookingId]);
+    return Number(rows[0]?.total ?? 0);
+  },
+  async paidForVisit(visitId: number): Promise<number> {
+    const rows = await q<{ total: number | null }>(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE visit_id = ?', [visitId]);
+    return Number(rows[0]?.total ?? 0);
+  },
+  /** اللي اتقبض فعلًا في فترة — ده اللي بيتقرا كإيراد. */
+  async collectedBetween(from: string, to: string): Promise<number> {
+    const rows = await q<{ total: number | null }>(
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE date >= ? AND date <= ?', [from, to]);
+    return Number(rows[0]?.total ?? 0);
+  },
+};
+
 export const revenueRepo = {
   async summary(from: string, to: string) {
     const rows = await visitsRepo.inRange(from, to);
-    const total = await visitsRepo.totalBetween(from, to);
+    const billed = await visitsRepo.totalBetween(from, to);
+    const collected = await paymentsRepo.collectedBetween(from, to);
+    const paid = await q<{ visit_id: number; total: number }>(
+      'SELECT visit_id, COALESCE(SUM(amount), 0) AS total FROM payments WHERE visit_id IS NOT NULL GROUP BY visit_id');
+    const paidByVisit = new Map(paid.map((row) => [Number(row.visit_id), Number(row.total)]));
+    const visits = rows.map((row) => ({ ...row, paid: paidByVisit.get(Number(row.id)) ?? 0 }));
+    const total = collected;
     const byType = new Map<string, { name: string; total: number; count: number }>();
     for (const v of rows) {
       const entry = byType.get(v.visit_name) ?? { name: v.visit_name, total: 0, count: 0 };
@@ -695,10 +733,13 @@ export const revenueRepo = {
     }
     return {
       total,
+      collected,
+      billed,
+      remaining: Math.max(0, billed - collected),
       count: rows.length,
-      average: rows.length ? Math.round(total / rows.length) : 0,
+      average: rows.length ? Math.round(billed / rows.length) : 0,
       byType: [...byType.values()].sort((a, b) => b.total - a.total),
-      visits: rows,
+      visits,
     };
   },
   async monthOf(iso: string) {

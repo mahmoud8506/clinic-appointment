@@ -400,6 +400,7 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
   const [patient, setPatient] = useState<Patient | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [askSent, setAskSent] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const toast = useToast();
 
@@ -472,6 +473,19 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
           </div>
         </Sheet>
 
+        <Sheet open={askSent} onClose={() => setAskSent(false)} title="اتبعتت الرسالة؟">
+          <div className="stack">
+            <div className="muted small">واتساب اتفتح بالرسالة والكارت. الحجز بيتحول «محجوز» لما تأكد إن الرسالة اتبعتت.</div>
+            <Button block onClick={async () => {
+              await bookingsRepo.markConfirmationSent(id, session?.role ?? 'staff');
+              setAskSent(false);
+              await load();
+              toast('تم إرسال التأكيد — الحجز بقى محجوز');
+            }}>أيوه، اتبعتت</Button>
+            <Button variant="ghost" block onClick={() => setAskSent(false)}>لأ، لسه</Button>
+          </div>
+        </Sheet>
+
         <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="تغيير الموعد">
           <MoveBooking booking={booking} onDone={async () => { setMoveOpen(false); await load(); }} />
         </Sheet>
@@ -491,9 +505,8 @@ export function PassPage({ id, guest = false }: { id: number; guest?: boolean })
                 ref: booking.ref,
               });
               openWhatsApp(booking.patient_phone, message);
-              await bookingsRepo.markConfirmationSent(id, session.role);
-              await load();
-              toast('تم إرسال التأكيد — الحجز بقى محجوز');
+              // الحجز ما يبقاش «محجوز» غير لما الرسالة تتبعت فعلًا — فبنسأله
+              setAskSent(true);
             }}>
               <Icon name="whatsapp" size={16} />إرسال تأكيد واتساب
             </Button>
