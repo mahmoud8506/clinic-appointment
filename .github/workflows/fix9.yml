@@ -1,0 +1,24 @@
+name: fix9
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: base64 -d .github/p5.b64 | gunzip -c > /tmp/final.patch && wc -l /tmp/final.patch
+      - run: git apply -v --reject /tmp/final.patch || (ls -la *.rej src/**/*.rej 2>/dev/null; git apply --check /tmp/final.patch)
+      - run: rm -f .github/p5.b64 .github/p4.b64 .github/p3.b64
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "clinic: no-show, quick booking, last visit, week revenue, card share" || echo "no changes"
+          git push
