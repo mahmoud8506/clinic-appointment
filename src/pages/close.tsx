@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
 import { bookingsRepo, paymentsRepo, visitsRepo } from '../data/repo';
-import { Card, Header, SectionTitle } from '../ui/components';
+import { Button, Card, Header, SectionTitle, useToast } from '../ui/components';
+import { getDriver } from '../data/db';
+import { queueRow } from '../lib/sheet-sync';
 import { Icon } from '../ui/icons';
-import { ar, longDate, money, todayISO } from '../lib/format';
+import { ar, clock12, longDate, money, todayISO } from '../lib/format';
 
 /**
  * تقفيل اليوم: بالأرقام العربية اللي بيقفل بيها الدكتور يومه —
@@ -11,6 +13,8 @@ import { ar, longDate, money, todayISO } from '../lib/format';
  */
 export function ClosePage() {
   const { clinic, canSeeMoney } = useApp();
+  const toast = useToast();
+  const [closedAt, setClosedAt] = useState<string | null>(null);
   const today = todayISO();
   const [rows, setRows] = useState<{ attended: number; absent: number; cancelled: number; total: number }>({ attended: 0, absent: 0, cancelled: 0, total: 0 });
   const [collected, setCollected] = useState(0);
@@ -37,6 +41,29 @@ export function ClosePage() {
   }, [today]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    (async () => {
+      const rows = await (await getDriver()).query<{ closed_at: string }>('SELECT closed_at FROM day_closes WHERE date = ?', [today]);
+      setClosedAt(rows[0]?.closed_at ?? null);
+    })();
+  }, [today]);
+
+  /** قفل اليوم: بيحفظ أرقام اليوم كصف واحد في تاب «تقفيل اليوم». */
+  async function closeDay() {
+    const driver = await getDriver();
+    const collectedNow = collected;
+    await driver.run(
+      `INSERT INTO day_closes (date, attended, absent, cancelled, bookings_total, visits_done, collected, billed, remaining, closed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(date) DO UPDATE SET attended=excluded.attended, absent=excluded.absent, cancelled=excluded.cancelled,
+         bookings_total=excluded.bookings_total, visits_done=excluded.visits_done, collected=excluded.collected,
+         billed=excluded.billed, remaining=excluded.remaining, closed_at=excluded.closed_at`,
+      [today, rows.attended, rows.absent, rows.cancelled, rows.total, visits, collectedNow, billed, Math.max(0, billed - collectedNow), new Date().toISOString()]);
+    await queueRow('day_closes', today);
+    setClosedAt(new Date().toISOString());
+    toast('اتقفل اليوم — الأرقام اتحفظت');
+  }
 
   return (
     <div>
@@ -82,6 +109,13 @@ export function ClosePage() {
             </>
           ) : null}
         </Card>
+
+        <div style={{ marginTop: 14 }}>
+          <Button block onClick={closeDay}>{closedAt ? 'تحديث تقفيل اليوم' : 'قفل اليوم'}</Button>
+          <div className="muted tiny center" style={{ marginTop: 6 }}>
+            {closedAt ? `آخر تقفيل: ${longDate(closedAt.slice(0, 10))} · ${clock12(closedAt.slice(11, 16))}` : 'لسه ما اتقفلش النهاردة'}
+          </div>
+        </div>
 
         <div className="muted tiny center" style={{ marginTop: 14 }}>
           <Icon name="alert" size={14} /> الأرقام دي بتتحدث مع كل حضور ودفعة، فافتحها آخر اليوم قبل ما تقفل.

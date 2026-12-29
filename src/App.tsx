@@ -3,6 +3,7 @@ import { applyTheme } from './lib/themes';
 import { openDatabase } from './data/db';
 import { bookingsRepo, clinicRepo, noShowRepo, notificationsRepo, patientNotifsRepo, permissionsRepo } from './data/repo';
 import { notifyNow, syncReminders } from './lib/device-notify';
+import { flushOutbox } from './lib/sheet-sync';
 import { databaseFile } from './data/db';
 import { backupsRepo } from './data/backups';
 import { clearSession, currentSession, type Session } from './auth';
@@ -20,7 +21,7 @@ import { TodayPage, QueuePage } from './pages/agenda';
 import { PatientsPage, PatientFilePage } from './pages/patients';
 import { BookingPage, PassPage } from './pages/booking';
 import { DoctorsPage, TeamPage } from './pages/team';
-import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage } from './pages/settings';
+import { SettingsPage, HoursPage, ClinicInfoPage, BookingSettingsPage, BackupPage, LogPage, SharedDbPage, SheetSettingsPage } from './pages/settings';
 import { PrintDayPage } from './pages/print-day';
 import { RevenuePage } from './pages/revenue';
 import { ClosePage } from './pages/close';
@@ -143,6 +144,7 @@ function renderRoute(route: string): ReactNode {
     case 'settings-backup': return <BackupPage />;
     case 'settings-log': return <LogPage />;
     case 'settings-shared': return <SharedDbPage />;
+    case 'settings-sheet': return <SheetSettingsPage />;
     case 'revenue': return <RevenuePage />;
     case 'close': return <ClosePage />;
     case 'portal': return <PortalPage />;
@@ -255,6 +257,14 @@ export function App() {
     if (!session) { setPerms(null); return; }
     refreshPermissions();
   }, [session?.userId, refreshPermissions]);
+
+  // الشيت: بنبعت اللي في الطابور أول ما التطبيق يفتح، وبعدها كل دقيقتين
+  useEffect(() => {
+    if (!ready) return;
+    flushOutbox().catch(() => {});
+    const timer = setInterval(() => { flushOutbox().catch(() => {}); }, 120000);
+    return () => clearInterval(timer);
+  }, [ready]);
 
   // الغياب بيتحسب أول ما التطبيق يفتح: اللي عدّى عليه ساعتين ولسه ما حضرش
   useEffect(() => {

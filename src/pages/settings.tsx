@@ -8,6 +8,7 @@ import { TursoDriver } from '../data/driver-turso';
 import { seedDemoData } from '../data/seed';
 import type { WorkHours } from '../data/types';
 import { WEEKDAYS, clock12, todayISO } from '../lib/format';
+import { flushOutbox, fullSync, syncState } from '../lib/sheet-sync';
 import { MESSAGE_TOKENS, fillMessage } from '../lib/message';
 import { Button, Card, Chip, Field, Header, QrImage, RowLink, SectionTitle, Sheet, StatusChip, Stepper, useToast } from '../ui/components';
 import { STATUS_FLOW } from '../data/types';
@@ -62,6 +63,7 @@ export function SettingsPage() {
           <RowLink icon="users" title="ملف المرضى" subtitle="كل الملفات — بحث بالموبايل أو رقم الملف" onClick={() => navigate('/patients')} />
           <RowLink icon="download" title="النسخ الاحتياطي" subtitle="نسخة من بيانات التطبيق" onClick={() => navigate('/settings-backup')} />
           <RowLink icon="file" title="سجل التغييرات" subtitle="مين غير أو ألغى موعد وامتى" onClick={() => navigate('/settings-log')} />
+          <RowLink icon="file" title="الشيت (Google Sheet)" subtitle="رابط الـ Web App — الكتابة منه للشيت، والشيت للقراءة بس" onClick={() => navigate('/settings-sheet')} />
           <RowLink icon="users" title="الداتابيز المشتركة" subtitle="Turso — مقفولة لحد ما تحط الرابط والتوكن" onClick={() => navigate('/settings-shared')} />
           <RowLink icon="trash" title="مسح الحجوزات والزيارات" subtitle="يمسح الحجوزات وحالاتها والزيارات والإيراد — ملفات المرضى تفضل" onClick={() => setWipeOpen(true)} />
           <RowLink icon="alert" title="تصفير قاعدة البيانات" subtitle="يمسح كل حاجة: المرضى والحجوزات والزيارات — الإعدادات تفضل" onClick={() => setZeroOpen(true)} />
@@ -689,6 +691,75 @@ export function SharedDbPage() {
             <div className="muted tiny" style={{ marginTop: 8 }}>زرار التشغيل بيفتح بعد ما «اختبار الاتصال» ينجح.</div>
           ) : null}
         </Card>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * الشيت: رابط الـ Web App اللي البرنامج بيبعت عليه، وحالة الكتابة،
+ * وزرارين — واحد يبعت اللي في الانتظار، وواحد يعيد مزامنة كل حاجة.
+ */
+export function SheetSettingsPage() {
+  const toast = useToast();
+  const [url, setUrl] = useState('');
+  const [state, setState] = useState<{ url: string; pending: number; lastSentAt: string | null; lastError: string }>({ url: '', pending: 0, lastSentAt: null, lastError: '' });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const next = await syncState();
+    setState(next);
+    setUrl((current) => current || next.url);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    await clinicRepo.update({ sheet_url: url.trim() } as never);
+    await load();
+    toast('اتحفظ الرابط');
+  }
+
+  return (
+    <div>
+      <Header title="الشيت (Google Sheet)" onBack backTo="/settings" actions={<HeaderActions />} />
+      <div className="screen">
+        <Card>
+          <div className="stack">
+            <Field label="رابط الـ Web App" value={url} onChange={setUrl} placeholder="https://script.google.com/macros/s/.../exec" />
+            <Button block onClick={save}>حفظ الرابط</Button>
+            <div className="muted tiny">البرنامج هو الأصل، والشيت مرآة بتقرا منه. لو الإرسال فشل، الحجز والدفعة بيتحفظوا عادي والصف يستنى في الطابور.</div>
+          </div>
+        </Card>
+
+        <SectionTitle>حالة الكتابة</SectionTitle>
+        <Card className="tight">
+          <div className="kv"><span className="k">آخر كتابة نجحت</span><span className="v bold">{state.lastSentAt ? `${longDate(state.lastSentAt.slice(0, 10))} · ${clock12(state.lastSentAt.slice(11, 16))}` : 'لسه مفيش'}</span></div>
+          <div className="kv"><span className="k">في الانتظار</span><span className="v bold" style={{ color: state.pending ? 'var(--rose)' : 'var(--green)' }}>{ar(state.pending)}</span></div>
+          {state.lastError ? <div className="notice" style={{ marginTop: 8 }}><Icon name="alert" size={16} />آخر خطأ: {state.lastError}</div> : null}
+        </Card>
+
+        <div className="row" style={{ gap: 8, marginTop: 12 }}>
+          <Button block disabled={busy} onClick={async () => {
+            setBusy(true);
+            const sent = await flushOutbox(200);
+            await load();
+            setBusy(false);
+            toast(sent ? `اتبعت ${ar(sent)} صف` : 'مفيش حاجة اتبعتت — راجع الرابط');
+          }}>إرسال اللي في الانتظار</Button>
+          <Button variant="ghost" block disabled={busy} onClick={async () => {
+            setBusy(true);
+            const queued = await fullSync();
+            const sent = await flushOutbox(400);
+            await load();
+            setBusy(false);
+            toast(`مزامنة كاملة: ${ar(queued)} صف في الطابور، ${ar(sent)} اتبعت`);
+          }}>مزامنة كاملة</Button>
+        </div>
+
+        <div className="muted tiny center" style={{ marginTop: 12 }}>
+          16 تاب: المرضى، الحجوزات، الزيارات، الدفعات، أنواع الزيارة، الخدمات، خدمات الأنواع، بنود الحجز، بنود الزيارة، الأطباء، الفريق، الصلاحيات، أفراد العيلة، ساعات العمل، بيانات العيادة، تقفيل اليوم.
+        </div>
       </div>
     </div>
   );

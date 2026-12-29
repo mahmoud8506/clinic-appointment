@@ -1,4 +1,5 @@
 import { getDriver } from './db';
+import { queueRow } from '../lib/sheet-sync';
 import type { SqlValue } from './driver';
 import {
   type Booking, type BookingRow, type BookingStatus, type Clinic, type Doctor, type LineItem,
@@ -249,6 +250,7 @@ export const patientsRepo = {
     if (!taken.length) {
       await usersRepo.create({ role: 'patient', name: input.name, username, patient_id: id });
     }
+    await queueRow('patients', id);
     return id;
   },
   async update(id: number, patch: Partial<Patient>): Promise<void> {
@@ -273,6 +275,7 @@ export const patientsRepo = {
         await run('UPDATE users SET username = ? WHERE id = ?', [nextPhone, mine.id]);
       }
     }
+    await queueRow('patients', id);
   },
   async remove(id: number): Promise<void> {
     await run('UPDATE patients SET is_active = 0 WHERE id = ?', [id]);
@@ -304,9 +307,12 @@ export const familyRepo = {
     const rows = await q<{ id: number }>(
       'INSERT INTO family_members (patient_id, name, relation, created_at) VALUES (?, ?, ?, ?) RETURNING id',
       [patientId, clean, relation.trim(), stamp()]);
-    return Number(rows[0]?.id ?? 0);
+    const memberId = Number(rows[0]?.id ?? 0);
+    await queueRow('family_members', memberId);
+    return memberId;
   },
   async remove(id: number): Promise<void> {
+    await queueRow('family_members', id, true);
     await run('DELETE FROM family_members WHERE id = ?', [id]);
   },
 };
@@ -487,6 +493,7 @@ export const bookingsRepo = {
   },
   async setStatus(id: number, status: BookingStatus): Promise<void> {
     await run('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
+    await queueRow('bookings', id);
   },
   /** The WhatsApp confirmation went out: «قيد التنفيذ» becomes «محجوز». */
   async markConfirmationSent(id: number, actor = 'staff'): Promise<void> {
@@ -506,6 +513,7 @@ export const bookingsRepo = {
     const nextOrder = Number(maxOrder[0]?.m ?? 0) + 1;
     await run("UPDATE bookings SET status = 'arrived', queue_no = ?, queue_order = ? WHERE id = ?", [nextNo, nextOrder, id]);
     await notificationsRepo.add('arrival', `وصلت ${booking.patient_name}`, `دور ${nextNo} · ${booking.visit_name}`);
+    await queueRow('bookings', id);
     return nextNo;
   },
   async complete(id: number): Promise<void> {
@@ -525,6 +533,8 @@ export const bookingsRepo = {
       await run('INSERT INTO payments (visit_id, amount, method, date) VALUES (?, ?, ?, ?)',
         [visitId, total, 'cash', booking.date]);
     }
+    await queueRow('visits', visitId);
+    await queueRow('bookings', id);
     await auditRepo.add('system', 'إنهاء زيارة', 'booking', String(id), `${booking.patient_name} · ${total}`);
   },
   /** Move a booking to another day/time. The reference and the identity stay. */
@@ -686,6 +696,7 @@ async function insertBooking(input: {
     const rows = await q<{ id: number }>('SELECT last_insert_rowid() AS id');
     const bookingId = Number(rows[0].id);
     await itemsRepo.syncServices(bookingId, input.visit_type_id);
+    await queueRow('bookings', bookingId);
     return bookingId;
   }
 }
@@ -726,7 +737,9 @@ export const paymentsRepo = {
       'INSERT INTO payments (visit_id, booking_id, amount, method, date) VALUES (?, ?, ?, ?, ?) RETURNING id',
       [input.visitId ?? null, input.bookingId ?? null, amount, input.method ?? 'cash', input.date ?? new Date().toISOString().slice(0, 10)]);
     await auditRepo.add('staff', 'تسجيل دفعة', 'booking', String(input.bookingId ?? input.visitId ?? ''), String(amount));
-    return Number(rows[0]?.id ?? 0);
+    const paymentId = Number(rows[0]?.id ?? 0);
+    await queueRow('payments', paymentId);
+    return paymentId;
   },
   async paidForBooking(bookingId: number): Promise<number> {
     const rows = await q<{ total: number | null }>(

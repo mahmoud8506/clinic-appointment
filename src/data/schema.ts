@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -151,6 +151,38 @@ export const MIGRATIONS: Record<number, string[]> = {
    * 13 — أفراد العيلة: المريضة تضيف ابنها أو بنتها على ملفها، وتحجز باسمهم،
    * والحجز بيفضل على ملفها مع اسم اللي الزيارة له.
    */
+  /**
+   * 14 — الشيت: طابور الكتابة، وتقفيل اليوم كصف محفوظ، ورابط الـ Web App.
+   */
+  14: [
+    `ALTER TABLE clinic ADD COLUMN sheet_url TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE clinic ADD COLUMN sheet_last_at TEXT`,
+    `CREATE TABLE sync_outbox (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       at TEXT NOT NULL,
+       table_name TEXT NOT NULL,
+       key_name TEXT NOT NULL,
+       key_value TEXT NOT NULL,
+       payload TEXT NOT NULL DEFAULT '{}',
+       deleted INTEGER NOT NULL DEFAULT 0,
+       tries INTEGER NOT NULL DEFAULT 0,
+       last_error TEXT NOT NULL DEFAULT '',
+       sent_at TEXT
+     )`,
+    `CREATE INDEX IF NOT EXISTS idx_outbox_pending ON sync_outbox(sent_at)`,
+    `CREATE TABLE day_closes (
+       date TEXT PRIMARY KEY,
+       attended INTEGER NOT NULL DEFAULT 0,
+       absent INTEGER NOT NULL DEFAULT 0,
+       cancelled INTEGER NOT NULL DEFAULT 0,
+       bookings_total INTEGER NOT NULL DEFAULT 0,
+       visits_done INTEGER NOT NULL DEFAULT 0,
+       collected INTEGER NOT NULL DEFAULT 0,
+       billed INTEGER NOT NULL DEFAULT 0,
+       remaining INTEGER NOT NULL DEFAULT 0,
+       closed_at TEXT NOT NULL
+     )`,
+  ],
   13: [
     `CREATE TABLE family_members (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
