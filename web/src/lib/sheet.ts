@@ -1,0 +1,311 @@
+/**
+ * The one place the staff site talks to the Google Sheet.
+ *
+ * Every sheet call costs about a second, so nothing here fires twice:
+ * - identical calls in flight are shared (one request, both callers wait on it),
+ * - a successful result is kept for a short while and reused within the session,
+ * - a page asks for the range it needs, nothing wider.
+ *
+ * Writes are never cached and never retried blindly: a retried write could land
+ * twice, so a write that fails is reported, not repeated.
+ */
+import { useEffect, useState } from 'react';
+
+export interface SheetConfig {
+  url: string;
+  key: string;
+}
+
+export class SheetError extends Error {
+  code: string;
+  detail?: unknown;
+  constructor(code: string, message: string, detail?: unknown) {
+    super(message);
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+const CONFIG_KEY = 'clinic.web.sheet';
+const TOKEN_KEY = 'clinic.web.token';
+
+export function getConfig(): SheetConfig {
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SheetConfig;
+      if (parsed?.url) return { url: parsed.url, key: parsed.key ?? '' };
+    }
+  } catch {
+    /* a broken stored config falls through to the empty one */
+  }
+  return { url: '', key: '' };
+}
+
+export function setConfig(config: SheetConfig): void {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+  cache.clear();
+}
+
+export function getToken(): string {
+  return sessionStorage.getItem(TOKEN_KEY) ?? '';
+}
+
+export function setToken(token: string): void {
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  else sessionStorage.removeItem(TOKEN_KEY);
+}
+
+/* ------------------------------------------------------------------ cache */
+
+interface Entry {
+  at: number;
+  ttl: number;
+  value: unknown;
+}
+
+const cache = new Map<string, Entry>();
+const inflight = new Map<string, Promise<unknown>>();
+
+/** Pages that must show fresh data call this after a write. */
+export function invalidate(prefix?: string): void {
+  if (!prefix) {
+    cache.clear();
+    return;
+  }
+  for (const key of Array.from(cache.keys())) if (key.startsWith(prefix)) cache.delete(key);
+}
+
+/* ------------------------------------------------------------ sync state */
+
+export interface SyncState {
+  lastSyncAt: number | null;
+  loading: number;
+  error: string | null;
+}
+
+let state: SyncState = { lastSyncAt: null, loading: 0, error: null };
+const listeners = new Set<(next: SyncState) => void>();
+
+function publish(patch: Partial<SyncState>): void {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener(state);
+}
+
+/** The header badge reads this: «آخر مزامنة 12:04 pm» / «بيقرأ من الشيت…». */
+export function useSyncState(): SyncState {
+  const [value, setValue] = useState(state);
+  useEffect(() => {
+    listeners.add(setValue);
+    return () => {
+      listeners.delete(setValue);
+    };
+  }, []);
+  return value;
+}
+
+/* ------------------------------------------------------------------ call */
+
+const TIMEOUT_MS = 20000;
+
+interface CallOptions {
+  /** Seconds the result stays usable. 0 = don't cache (writes). */
+  ttl?: number;
+  /** Cache key; defaults to the event + payload. */
+  cacheKey?: string;
+  /** Retries for reads only. Writes always get 0. */
+  retries?: number;
+  /** Needs a staff token (everything except the patient's two operations). */
+  staff?: boolean;
+}
+
+async function post(event: string, payload: Record<string, unknown>, options: CallOptions): Promise<unknown> {
+  const config = getConfig();
+  if (!config.url) throw new SheetError('no_config', 'لينك الشيت مش متسجل — يتسجل من صفحة الإعدادات.');
+
+  // Apps Script cannot read request headers, so the key and the token travel in
+  // the body. A cross-origin POST is only "simple" as text/plain, so the body
+  // goes as text and the reply is JSON inside it.
+  const requestBody: Record<string, unknown> = { event, sentAt: new Date().toISOString(), ...payload };
+  if (config.key) requestBody.clinicKey = config.key;
+  if (options.staff) {
+    const token = getToken();
+    if (!token) throw new SheetError('no_token', 'الجلسة انتهت — سجّل الدخول تاني.');
+    requestBody.clinicToken = token;
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(config.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(requestBody),
+      signal: controller.signal,
+      redirect: 'follow',
+    });
+  } catch (error) {
+    throw new SheetError('network', 'مش قادر أوصل للشيت — اتأكد من النت.', error);
+  } finally {
+    window.clearTimeout(timer);
+  }
+  if (!response.ok) throw new SheetError('http', `الشيت رجّع ${response.status}.`);
+
+  const text = await response.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new SheetError('bad_response', 'رد الشيت مش مفهوم — يمكن اللينك غلط أو النشر محتاج صلاحية.', text.slice(0, 200));
+  }
+  const data = body as { ok?: boolean; error?: string; detail?: unknown };
+  if (data && data.ok === false) {
+    throw new SheetError(data.error ?? 'failed', `الشيت رفض الطلب: ${data.error ?? 'failed'}`, data.detail);
+  }
+  return body;
+}
+
+export async function call<T>(event: string, payload: Record<string, unknown> = {}, options: CallOptions = {}): Promise<T> {
+  const { ttl = 60, staff = true, retries = 2 } = options;
+  const cacheKey = options.cacheKey ?? `${event}:${JSON.stringify(payload)}`;
+
+  if (ttl > 0) {
+    const hit = cache.get(cacheKey);
+    if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+    const running = inflight.get(cacheKey);
+    if (running) return running as Promise<T>;
+  }
+
+  const attempt = async (): Promise<unknown> => {
+    publish({ loading: state.loading + 1 });
+    try {
+      const value = await post(event, payload, { ...options, staff });
+      if (ttl > 0) cache.set(cacheKey, { at: Date.now(), ttl, value });
+      publish({ lastSyncAt: Date.now(), error: null });
+      return value;
+    } catch (error) {
+      const failure = error as SheetError;
+      publish({ error: failure.message ?? 'خطأ' });
+      throw error;
+    } finally {
+      publish({ loading: Math.max(0, state.loading - 1) });
+    }
+  };
+
+  const run = (async () => {
+    let lastError: unknown;
+    for (let i = 0; i <= (ttl > 0 ? retries : 0); i += 1) {
+      try {
+        return await attempt();
+      } catch (error) {
+        lastError = error;
+        const code = (error as SheetError).code;
+        if (code === 'no_config' || code === 'no_token' || code === 'conflict') break;
+        if (i < retries && ttl > 0) await new Promise((r) => window.setTimeout(r, 400 * (i + 1)));
+      }
+    }
+    throw lastError;
+  })();
+
+  if (ttl > 0) {
+    inflight.set(cacheKey, run);
+    run.finally(() => inflight.delete(cacheKey));
+  }
+  return run as Promise<T>;
+}
+
+/* ------------------------------------------------------- staff operations */
+
+export interface StaffSession {
+  token: string;
+  role: 'admin' | 'secretary' | 'doctor';
+  name: string;
+  permissions?: string[];
+}
+
+export async function staffLogin(username: string, password: string): Promise<StaffSession> {
+  const result = await call<StaffSession & { ok: true }>('staffLogin', { username, password }, { ttl: 0, staff: false });
+  setToken(result.token);
+  invalidate();
+  return result;
+}
+
+export function staffLogout(): void {
+  setToken('');
+  invalidate();
+}
+
+export interface Booking {
+  id: number;
+  ref: string;
+  patient_id: number;
+  patient_name?: string;
+  phone?: string;
+  for_name?: string;
+  visit_type_id: number;
+  visit_type_name?: string;
+  date: string;
+  time: string;
+  status: 'pending' | 'booked' | 'arrived' | 'in_room' | 'done' | 'cancelled' | 'no_show';
+  price?: number | null;
+  source?: string;
+  _rev?: number;
+}
+
+export function dayBookings(date: string) {
+  return call<{ ok: true; bookings: Booking[] }>('dayBookings', { date }, { ttl: 30, cacheKey: `day:${date}` });
+}
+
+export function listPatients(q = '') {
+  return call<{ ok: true; patients: Array<{ id: number; file_no: string; name: string; phone: string; last_visit?: string }> }>(
+    'listPatients',
+    { q },
+    { ttl: 60, cacheKey: `patients:${q}` },
+  );
+}
+
+export function patientFile(patientId: number) {
+  return call<{ ok: true; patient: unknown; visits: unknown[]; bookings: Booking[]; payments: unknown[]; family: unknown[] }>(
+    'patientFile',
+    { patient_id: patientId },
+    { ttl: 30, cacheKey: `patient:${patientId}` },
+  );
+}
+
+export function paymentsRange(from: string, to: string) {
+  return call<{ ok: true; payments: unknown[]; total: number }>('paymentsRange', { from, to }, { ttl: 120, cacheKey: `pay:${from}:${to}` });
+}
+
+/* ------------------------------------------------------------- writes */
+
+export interface WriteResult {
+  ok: true;
+  rev?: number;
+}
+
+/** One row, by its key. Sends the rev the screen last saw; the sheet refuses a stale one. */
+export function upsert(table: string, keyValue: string | number, row: Record<string, unknown>, rev?: number) {
+  return call<WriteResult>('upsert', { table, key: 'id', keyValue, row, rev }, { ttl: 0 });
+}
+
+export function remove(table: string, keyValue: string | number, rev?: number) {
+  return call<WriteResult>('delete', { table, key: 'id', keyValue, deleted: true, rev }, { ttl: 0 });
+}
+
+/* ------------------------------------------------------------- patient */
+
+export function takenSlots(date: string, visitTypeId: number) {
+  return call<{ ok: true; open: boolean; periods: Array<[string, string]>; exam_minutes: number; slot_capacity: number; taken: Array<{ time: string; count: number }>; theme?: string; clinic?: Record<string, string> }>(
+    'takenSlots',
+    { date, visit_type_id: visitTypeId },
+    { ttl: 15, staff: false, cacheKey: `slots:${date}:${visitTypeId}` },
+  );
+}
+
+export function createBooking(input: { name: string; phone: string; visit_type_id: number; date: string; time: string; notes?: string; source?: 'guest' | 'patient' }) {
+  return call<{ ok: true; ref: string; booking_id: number; patient_id: number; status: string; price?: number }>(
+    'createBooking',
+    { source: 'guest', ...input },
+    { ttl: 0, staff: false },
+  );
+}
