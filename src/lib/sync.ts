@@ -25,11 +25,11 @@ const TABLES: TableMap[] = [
   { local: 'visit_types', remote: 'visit_types', key: 'id' },
   { local: 'services', remote: 'services', key: 'id' },
   { local: 'patients', remote: 'patients', key: 'id' },
+  { local: 'family_members', remote: 'family_members', key: 'id' },
   { local: 'bookings', remote: 'bookings', key: 'id' },
+  { local: 'booking_items', remote: 'booking_items', key: 'id' },
   { local: 'visits', remote: 'visits', key: 'id' },
   { local: 'payments', remote: 'payments', key: 'id' },
-  { local: 'booking_items', remote: 'booking_items', key: 'id' },
-  { local: 'family_members', remote: 'family_members', key: 'id' },
   { local: 'day_closes', remote: 'day_closes', key: 'id' },
 ];
 
@@ -39,8 +39,11 @@ export interface SyncResult {
   pushed: number;
   applied: number;
   conflicts: number;
+  tablesSeen: number;
   message: string;
 }
+
+const TABLE_KEYS: Record<string, string> = { work_hours: 'dow' };
 
 const columnsCache = new Map<string, string[]>();
 
@@ -48,7 +51,9 @@ async function localColumns(table: string): Promise<string[]> {
   if (columnsCache.has(table)) return columnsCache.get(table) ?? [];
   const rows = await getDriver().query<{ name: string }>(`PRAGMA table_info(${table})`);
   const names = rows.map((row) => String(row.name));
-  columnsCache.set(table, names);
+  // القاعدة ممكن تكون لسه ما فتحتش: النتيجة الفاضية ما تتخزنش، وإلا الجدول
+  // يفضل «مش موجود» لآخر الجلسة والمزامنة تبقى فاضية.
+  if (names.length) columnsCache.set(table, names);
   return names;
 }
 
@@ -76,7 +81,7 @@ async function callServer(body: Record<string, unknown>): Promise<Record<string,
     body: JSON.stringify({ ...body, token: config.token }),
   });
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new Error(String(payload?.error ?? `HTTP ${response.status}`));
+  if (!response.ok) throw new Error(String(payload?.message ?? payload?.error ?? `HTTP ${response.status}`));
   return payload;
 }
 
@@ -122,12 +127,14 @@ export function lastSyncAt(): string {
  */
 export async function syncNow(): Promise<SyncResult> {
   const config = readSync();
-  const empty: SyncResult = { ok: false, at: '', pushed: 0, applied: 0, conflicts: 0, message: '' };
+  const empty: SyncResult = { ok: false, at: '', pushed: 0, applied: 0, conflicts: 0, tablesSeen: 0, message: '' };
   if (!syncReady()) return { ...empty, message: 'المزامنة مش مفعّلة' };
 
   const driver = getDriver();
   const at = nowStamp();
+  let stage = 'push';
   const payload: Record<string, Array<Record<string, SqlValue>>> = {};
+  const sent: Array<{ remote: string; local: string; key: string }> = [];
 
   try {
     for (const map of TABLES) {
@@ -154,16 +161,25 @@ export async function syncNow(): Promise<SyncResult> {
         outgoing.updated_at = at;
         changes.push(outgoing);
       }
-      if (changes.length) payload[map.remote] = changes;
+      payload[map.remote] = changes;
+      if (changes.length) {
+        for (const change of changes) {
+          sent.push({ remote: map.remote, local: map.local, key: String(change[map.key] ?? '') });
+        }
+      }
     }
 
+    stage = 'send';
     const response = await callServer({
       op: 'syncMerge',
       clinic_id: config.clinicId,
       tables: payload,
     });
 
+    stage = 'apply';
     let applied = 0;
+    let skipped = 0;
+    let failure = '';
     const tables = (response.tables ?? {}) as Record<string, Array<Record<string, SqlValue>>>;
     for (const map of TABLES) {
       const remoteRows = tables[map.remote];
@@ -172,6 +188,9 @@ export async function syncNow(): Promise<SyncResult> {
       for (const remoteRow of remoteRows) {
         const key = String(remoteRow[map.key] ?? '');
         if (!key) continue;
+        const known = await driver.query<{ server_updated_at: string | null }>(
+          'SELECT server_updated_at FROM sync_mirror WHERE table_name = ? AND key_value = ?', [map.remote, key]);
+        if (known.length && String(known[0].server_updated_at ?? '') === String(remoteRow.updated_at ?? '')) continue;
         const values: SqlValue[] = [];
         const names: string[] = [];
         for (const column of columns) {
@@ -184,16 +203,23 @@ export async function syncNow(): Promise<SyncResult> {
         if (!names.length) continue;
         const updates = names.filter((column) => column !== map.key).map((column) => `${column} = ?`).join(', ');
         const setValues = names.filter((column) => column !== map.key).map((column) => (remoteRow[column] === undefined ? null : (remoteRow[column] as SqlValue)));
-        const exists = await driver.query(`SELECT 1 FROM ${map.local} WHERE ${map.key} = ?`, [key]);
-        if (exists.length && updates) {
-          await driver.run(`UPDATE ${map.local} SET ${updates} WHERE ${map.key} = ?`, [...setValues, key]);
-        } else if (!exists.length) {
-          await driver.run(
-            `INSERT INTO ${map.local} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-            values,
-          );
+        try {
+          const exists = await driver.query(`SELECT 1 FROM ${map.local} WHERE ${map.key} = ?`, [key]);
+          if (exists.length && updates) {
+            await driver.run(`UPDATE ${map.local} SET ${updates} WHERE ${map.key} = ?`, [...setValues, key]);
+          } else if (!exists.length) {
+            await driver.run(
+              `INSERT INTO ${map.local} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+              values,
+            );
+          }
+          applied += 1;
+        } catch (error) {
+          // صف واحد ما ينفعش يتحفظ هنا (مثلاً مرجع مش موجود): بنسجله ونكمل.
+          skipped += 1;
+          if (!failure) failure = `${map.local}: ${error instanceof Error ? error.message : 'error'}`;
+          continue;
         }
-        applied += 1;
 
         const fresh = await driver.query<Record<string, SqlValue>>(`SELECT * FROM ${map.local} WHERE ${map.key} = ?`, [key]);
         const hash = fresh.length ? hashRow(fresh[0], columns) : '';
@@ -205,6 +231,22 @@ export async function syncNow(): Promise<SyncResult> {
       }
     }
 
+    // اللي اتبعت واتقبل على السيرفر ما يفضلش «محتاج يطلع» كل مرة، حتى لو
+    // نسخة السيرفر منه ما اتحفظتش هنا (مرجع ناقص مثلاً) — الأصل عندنا.
+    stage = 'mark';
+    for (const item of sent) {
+      const already = await driver.query('SELECT 1 FROM sync_mirror WHERE table_name = ? AND key_value = ?', [item.remote, item.key]);
+      if (already.length) continue;
+      const columns = await localColumns(item.local);
+      const fresh = await driver.query<Record<string, SqlValue>>(`SELECT * FROM ${item.local} WHERE ${TABLE_KEYS[item.local] ?? 'id'} = ?`, [item.key]);
+      const hash = fresh.length ? hashRow(fresh[0], columns) : '';
+      await driver.run(
+        'INSERT INTO sync_mirror (table_name, key_value, hash, server_updated_at) VALUES (?, ?, ?, ?)',
+        [item.remote, item.key, hash, at],
+      );
+    }
+
+    stage = 'conflicts';
     const conflicts = (response.conflicts ?? []) as Array<Record<string, unknown>>;
     for (const conflict of conflicts) {
       await driver.run(
@@ -222,13 +264,14 @@ export async function syncNow(): Promise<SyncResult> {
     const pushed = Number((response.pushed as { inserted?: number; updated?: number } | undefined)?.inserted ?? 0)
       + Number((response.pushed as { inserted?: number; updated?: number } | undefined)?.updated ?? 0);
 
+    stage = 'finish';
     await driver.run("INSERT OR REPLACE INTO sync_meta (key, value) VALUES ('last_sync_at', ?)", [at]);
     await driver.flush();
     writeSync({ ...readSync(), lastSyncAt: at });
 
-    return { ok: true, at, pushed, applied, conflicts: conflicts.length, message: '' };
+    return { ok: true, at, pushed, applied, conflicts: conflicts.length, tablesSeen: Object.keys(tables).length, message: skipped ? `${skipped} صف ما اتحفظش (${failure})` : '' };
   } catch (error) {
-    return { ...empty, message: error instanceof Error ? error.message : 'المزامنة فشلت' };
+    return { ...empty, message: `${stage}: ${error instanceof Error ? error.message : 'failed'}` };
   }
 }
 

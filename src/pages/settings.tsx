@@ -644,7 +644,7 @@ export function SharedDbPage() {
     const done = await syncNow();
     setBusy(false);
     setConfig(readSync());
-    setResult(done.ok ? `اتزامن: طلع ${done.pushed} واتنزل ${done.applied}${done.conflicts ? ` · ${done.conflicts} تعارض محفوظ` : ''}` : `المزامنة: ${done.message}`);
+    setResult(done.ok ? `اتزامن: طلع ${done.pushed} واتنزل ${done.applied}${done.conflicts ? ` · ${done.conflicts} تعارض محفوظ` : ''}${done.message ? ` · ${done.message}` : ''}${done.tablesSeen !== undefined ? ` · جداول ${done.tablesSeen}` : ''}` : `المزامنة: ${done.message}`);
     pendingCount().then(setPending).catch(() => setPending(null));
   }
 
