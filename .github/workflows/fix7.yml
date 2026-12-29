@@ -1,0 +1,24 @@
+name: fix7
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: base64 -d .github/p3.b64 | gunzip -c > /tmp/nav.patch && wc -l /tmp/nav.patch
+      - run: git apply -v /tmp/nav.patch
+      - run: rm -f .github/p3.b64
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          git config user.name clinic-bot
+          git config user.email clinic-bot@users.noreply.github.com
+          git add -A
+          git commit -m "clinic: bottom navigation for the staff, permission driven" || echo "no changes"
+          git push
