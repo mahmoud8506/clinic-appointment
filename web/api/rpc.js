@@ -121,7 +121,7 @@ function keyOk(clinicKey) {
 const WRITABLE = new Set([
   'clinics', 'work_hours', 'visit_types', 'doctors', 'patients', 'web_users',
   'bookings', 'visits', 'payments', 'services', 'visit_type_services',
-  'booking_items', 'family_members', 'day_closes',
+  'booking_items', 'family_members', 'day_closes', 'waiting_list',
 ]);
 
 const KEYS = {
@@ -143,9 +143,10 @@ const SYNC_TABLES = {
   booking_items: 'id',
   family_members: 'id',
   day_closes: 'id',
+  waiting_list: 'id',
 };
 
-const SYNC_ORDER = ['clinics', 'work_hours', 'doctors', 'visit_types', 'services', 'patients', 'family_members', 'bookings', 'booking_items', 'visits', 'payments', 'day_closes'];
+const SYNC_ORDER = ['clinics', 'work_hours', 'doctors', 'visit_types', 'services', 'patients', 'family_members', 'bookings', 'booking_items', 'visits', 'payments', 'day_closes', 'waiting_list'];
 
 const COLUMN_CACHE = new Map();
 

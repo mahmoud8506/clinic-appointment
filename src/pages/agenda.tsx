@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeaderActions, useApp } from '../App';
-import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo } from '../data/repo';
+import { auditRepo, bookingsRepo, patientsRepo, queuePositions, slotsRepo, statsRepo, visitTypesRepo, waitingRepo, type WaitingRow } from '../data/repo';
 import { buildCardCanvas, cardStatus, shareCard } from '../ui/patient-card';
 import { DayActionsRow } from '../ui/day-actions';
 import { fillMessage } from '../lib/message';
@@ -328,6 +328,51 @@ export function TodayPage() {
     { key: 'in_room', label: STATUS_LABEL.in_room, value: inRoomCell, filter: 'in_room' },
     { key: 'done', label: STATUS_LABEL.done, value: doneCell, filter: 'done' },
   ];
+  // قائمة الانتظار: اليوم مليان → تتسجل هنا وتاخد أول ميعاد يفضى
+  const [waiting, setWaiting] = useState<WaitingRow[]>([]);
+  const [wName, setWName] = useState('');
+  const [wPhone, setWPhone] = useState('');
+  const [wNote, setWNote] = useState('');
+
+  const loadWaiting = useCallback(async () => {
+    setWaiting(await waitingRepo.list());
+  }, []);
+
+  useEffect(() => { loadWaiting().catch(() => undefined); }, [loadWaiting]);
+
+  async function addWaiting() {
+    if (!wName.trim()) { toast('اكتب اسم المريضة'); return; }
+    await waitingRepo.add({ name: wName, phone: wPhone, note: wNote });
+    setWName(''); setWPhone(''); setWNote('');
+    toast('اتضافت لقائمة الانتظار');
+    await loadWaiting();
+  }
+
+  /** أول ميعاد فاضي في اليوم ده: بنحجزها بيه على طول. */
+  async function assignWaiting(row: WaitingRow) {
+    if (!row.phone.trim()) { toast('ضيف رقم موبايلها الأول عشان ينفع نحجز'); return; }
+    const types = await visitTypesRepo.list();
+    const typeId = row.visit_type_id ?? types[0]?.id;
+    if (!typeId) { toast('ضيف نوع زيارة من الإعدادات الأول'); return; }
+    const day = await slotsRepo.forDate(date, typeId);
+    const slot = day.slots.find((item) => !item.full);
+    if (!slot) { toast('مفيش ميعاد فاضي في اليوم ده — جرّب يوم تاني'); return; }
+    try {
+      const existing = await patientsRepo.byPhone(row.phone.trim());
+      const patientId = existing?.id ?? await patientsRepo.create({ name: row.name, phone: row.phone.trim() });
+      const bookingId = await bookingsRepo.create({
+        patient_id: patientId, visit_type_id: typeId, date, time: slot.time,
+        notes: row.note, source: 'waiting', status: 'booked',
+      });
+      await waitingRepo.markBooked(row.id, bookingId);
+      toast(`اتحجزت ${clock12(slot.time)}`);
+      await loadWaiting();
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'مش قادر أحجز');
+    }
+  }
+
   return (
     <div>
       <Header
@@ -550,6 +595,42 @@ export function TodayPage() {
         <Sheet open={monthOpen} onClose={() => setMonthOpen(false)} title="اختر يوماً">
           <MonthGrid value={date} onPick={(day) => { setDate(day); setWeekStart(startOfWeek(day)); setMonthOpen(false); }} />
         </Sheet>
+
+        <SectionTitle meta={waiting.length ? `${ar(waiting.length)} في الانتظار` : 'اليوم مليان؟ سجّلها هنا'}>قائمة الانتظار</SectionTitle>
+        <Card>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 140px' }}>
+              <Field label="اسم المريضة" value={wName} onChange={setWName} placeholder="الاسم" />
+            </div>
+            <div style={{ flex: '1 1 140px' }}>
+              <Field label="الموبايل" value={wPhone} onChange={(value) => setWPhone(value.replace(/[^\d+]/g, ''))} placeholder="01xxxxxxxxx" inputMode="tel" />
+            </div>
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <Field label="ملاحظة (اختياري)" value={wNote} onChange={setWNote} placeholder="مثال: تفضل الصبح" />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <Button variant="ghost" block onClick={addWaiting}>ضيف لقائمة الانتظار</Button>
+          </div>
+        </Card>
+        {waiting.length ? (
+          <div className="stack" style={{ marginTop: 8 }}>
+            {waiting.map((row) => (
+              <Card key={row.id}>
+                <div className="row-between">
+                  <div>
+                    <div className="bold">{row.name}</div>
+                    <div className="muted small">{row.phone || 'من غير رقم'}{row.note ? ` · ${row.note}` : ''}</div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="chip chip-green" onClick={() => assignWaiting(row)}>أول ميعاد فاضي</button>
+                    <button className="chip chip-muted" onClick={async () => { await waitingRepo.remove(row.id); await loadWaiting(); }}>شيل</button>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : null}
 
         {!canSeeMoney ? (
           <div className="notice" style={{ marginTop: 14 }}>

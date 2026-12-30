@@ -210,3 +210,19 @@ CREATE INDEX IF NOT EXISTS bookings_patient ON bookings (patient_id);
 CREATE INDEX IF NOT EXISTS payments_date ON payments (date);
 CREATE INDEX IF NOT EXISTS patients_phone ON patients (phone);
 CREATE INDEX IF NOT EXISTS work_hours_clinic ON work_hours (clinic_id);
+
+-- قائمة الانتظار: اليوم مليان، والمريضة تتسجل هنا وتاخد أول ميعاد يفضى.
+CREATE TABLE IF NOT EXISTS waiting_list (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  clinic_id INTEGER,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  visit_type_id INTEGER,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting',
+  booking_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  rev INTEGER NOT NULL DEFAULT 1,
+  deleted INTEGER NOT NULL DEFAULT 0
+);

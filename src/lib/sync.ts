@@ -31,6 +31,7 @@ const TABLES: TableMap[] = [
   { local: 'visits', remote: 'visits', key: 'id' },
   { local: 'payments', remote: 'payments', key: 'id' },
   { local: 'day_closes', remote: 'day_closes', key: 'id' },
+  { local: 'waiting_list', remote: 'waiting_list', key: 'id' },
 ];
 
 export interface SyncResult {

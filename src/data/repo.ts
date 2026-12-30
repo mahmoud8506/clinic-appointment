@@ -91,6 +91,36 @@ export const doctorsRepo = {
   },
 };
 
+/** قائمة الانتظار: مريضة اليوم مليان، تتسجل هنا وتاخد أول ميعاد يفضى. */
+export interface WaitingRow {
+  id: number;
+  name: string;
+  phone: string;
+  visit_type_id: number | null;
+  note: string;
+  status: string;
+  booking_id: number | null;
+  created_at: string;
+}
+
+export const waitingRepo = {
+  async list(): Promise<WaitingRow[]> {
+    return q<WaitingRow>("SELECT * FROM waiting_list WHERE status = 'waiting' ORDER BY id");
+  },
+  async add(input: { name: string; phone?: string; visit_type_id?: number | null; note?: string }): Promise<number> {
+    const rows = await q<{ id: number }>(
+      'INSERT INTO waiting_list (name, phone, visit_type_id, note, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id',
+      [input.name.trim(), (input.phone ?? '').trim(), input.visit_type_id ?? null, (input.note ?? '').trim(), stamp()]);
+    return Number(rows[0]?.id ?? 0);
+  },
+  async remove(id: number): Promise<void> {
+    await run("DELETE FROM waiting_list WHERE id = ?", [id]);
+  },
+  async markBooked(id: number, bookingId: number): Promise<void> {
+    await run("UPDATE waiting_list SET status = 'booked', booking_id = ? WHERE id = ?", [bookingId, id]);
+  },
+};
+
 export const visitTypesRepo = {
   async list(): Promise<VisitType[]> {
     return q<VisitType>('SELECT * FROM visit_types WHERE is_active = 1 ORDER BY sort, id');

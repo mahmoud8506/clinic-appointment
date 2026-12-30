@@ -8,7 +8,7 @@
  * the only place a remote database is wired in later — Turso speaks the same
  * SQLite dialect, so moving there means adding a driver, not rewriting queries.
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export const MIGRATIONS: Record<number, string[]> = {
   1: [
@@ -314,6 +314,19 @@ export const MIGRATIONS: Record<number, string[]> = {
        local_row TEXT,
        server_row TEXT,
        at TEXT NOT NULL
+     )`,
+  ],
+  16: [
+    // قائمة الانتظار: اليوم يبقى كامل، والمريضة تتسجل هنا وتاخد أول ميعاد يفضى.
+    `CREATE TABLE waiting_list (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       name TEXT NOT NULL,
+       phone TEXT NOT NULL DEFAULT '',
+       visit_type_id INTEGER,
+       note TEXT NOT NULL DEFAULT '',
+       status TEXT NOT NULL DEFAULT 'waiting',
+       booking_id INTEGER,
+       created_at TEXT NOT NULL
      )`,
   ],
 };
