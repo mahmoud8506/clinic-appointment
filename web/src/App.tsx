@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import Appointments from './pages/Appointments';
 import WorkHours from './pages/WorkHours';
+import Waiting from './pages/Waiting';
 import { SITE_NAME, displayName, pageTitle } from './lib/site';
 
 export interface ClinicInfo {
@@ -38,6 +39,7 @@ function readSession(): Session | null {
 const PAGES: Array<{ path: string; label: string; permission?: string }> = [
   { path: '/', label: 'الرئيسية' },
   { path: '/appointments', label: 'المواعيد' },
+  { path: '/waiting', label: 'قائمة الانتظار' },
   { path: '/patients', label: 'المرضى' },
   { path: '/payments', label: 'الدفع' },
   { path: '/close', label: 'التقفيل' },
@@ -109,6 +111,8 @@ export default function App() {
         return <Home clinic={clinic} />;
       case '/appointments':
         return <Appointments />;
+      case '/waiting':
+        return <Waiting />;
       case '/settings':
         return <WorkHours />;
       default:

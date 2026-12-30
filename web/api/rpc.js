@@ -55,7 +55,7 @@ const text = (v) => ({ type: 'text', value: v === null || v === undefined ? null
 const nul = () => ({ type: 'null' });
 function arg(value) {
   // Call sites may pass a value that is already encoded; keep it as it is.
-  if (value && typeof value === 'object' && typeof value.type === 'string' && 'value' in value) return value;
+  if (value && typeof value === 'object' && typeof value.type === 'string') return value;
   if (value === null || value === undefined) return nul();
   if (typeof value === 'number') return num(value);
   if (typeof value === 'boolean') return num(value ? 1 : 0);
@@ -69,9 +69,11 @@ function rows(result) {
     const object = {};
     row.forEach((cell, index) => {
       const key = columns[index];
-      if (cell && typeof cell === 'object' && 'value' in cell) {
+      if (cell && typeof cell === 'object') {
         // Turso sends integers and reals as strings; the screens need numbers.
-        object[key] = cell.type === 'integer' || cell.type === 'real' ? Number(cell.value) : cell.value;
+        // A NULL cell carries no value at all — it must stay null, not an object.
+        if (cell.type === 'null' || !('value' in cell)) object[key] = null;
+        else object[key] = cell.type === 'integer' || cell.type === 'real' ? Number(cell.value) : cell.value;
       } else {
         object[key] = cell;
       }
@@ -160,7 +162,7 @@ async function tableColumns(table) {
 }
 
 const CLINIC_COLUMNS = `id, name, doctor_name, doctor_title, specialty, phone, address,
-  exam_minutes, slot_capacity, whatsapp_template, whatsapp_reminder, theme, is_active, is_default, updated_at, rev`;
+  exam_minutes, slot_capacity, whatsapp_template, theme, is_active, is_default, updated_at, rev`;
 
 async function clinicRows() {
   const [result] = await turso([sql(`SELECT ${CLINIC_COLUMNS} FROM clinics WHERE deleted = 0 ORDER BY is_default DESC, id`)]);
@@ -481,6 +483,111 @@ const ops = {
     const list = rows(result);
     const total = list.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
     return { ok: true, payments: list, total };
+  },
+
+  /* ------------------------------------------------------ waiting list */
+
+  async waitingList({ clinic_id }) {
+    const clinic = clinic_id ? await clinicById(clinic_id) : await defaultClinic();
+    const [result] = await turso([
+      sql(
+        `SELECT w.*, v.name AS visit_type_name FROM waiting_list w
+           LEFT JOIN visit_types v ON v.id = w.visit_type_id
+          WHERE w.deleted = 0 AND w.status = 'waiting' ${clinic ? 'AND (w.clinic_id = ? OR w.clinic_id IS NULL)' : ''}
+          ORDER BY w.id`,
+        clinic ? [arg(clinic.id)] : [],
+      ),
+    ]);
+    return { ok: true, rows: rows(result) };
+  },
+
+  async addWaiting({ name, phone, note, visit_type_id, clinic_id }) {
+    const clinic = clinic_id ? await clinicById(clinic_id) : await defaultClinic();
+    const cleanName = String(name ?? '').trim();
+    if (!cleanName) return { ok: false, error: 'bad_name' };
+    await turso([
+      sql(
+        `INSERT INTO waiting_list (clinic_id, name, phone, visit_type_id, note, created_at)
+         VALUES (?, ?, ?, ?, ?, datetime('now'))`,
+        [arg(clinic?.id ?? null), arg(cleanName), arg(String(phone ?? '').trim()), arg(visit_type_id ?? null), arg(String(note ?? '').trim())],
+      ),
+    ]);
+    return { ok: true };
+  },
+
+  async removeWaiting({ id }) {
+    await turso([sql("UPDATE waiting_list SET deleted = 1, updated_at = datetime('now'), rev = rev + 1 WHERE id = ?", [arg(id)])]);
+    return { ok: true };
+  },
+
+  /**
+   * أول ميعاد فاضي في اليوم: نفس منطق التطبيق — ساعات العيادة، مدة الكشف،
+   * سعة الميعاد، والمواعيد المحجوزة. لو مفيش، بترجع no_slot.
+   */
+  async assignWaiting({ id, date, visit_type_id, not_before, clinic_id }) {
+    const clinic = clinic_id ? await clinicById(clinic_id) : await defaultClinic();
+    if (!clinic) return { ok: false, error: 'no_clinic' };
+    const [rowResult] = await turso([sql('SELECT * FROM waiting_list WHERE id = ? AND deleted = 0', [arg(id)])]);
+    const waiting = rows(rowResult)[0];
+    if (!waiting) return { ok: false, error: 'not_found' };
+    if (!String(waiting.phone ?? '').trim()) return { ok: false, error: 'no_phone' };
+
+    let typeId = visit_type_id ?? waiting.visit_type_id;
+    if (!typeId) {
+      const [firstType] = await turso([sql('SELECT id FROM visit_types WHERE clinic_id = ? AND deleted = 0 AND is_active = 1 ORDER BY sort, id LIMIT 1', [arg(clinic.id)])]);
+      typeId = rows(firstType)[0]?.id;
+    }
+    if (!typeId) return { ok: false, error: 'no_visit_type' };
+
+    const day = String(date ?? '');
+    const dow = new Date(`${day}T00:00:00`).getDay();
+    const [hoursResult] = await turso([
+      sql('SELECT dow, is_open, p1_from, p1_to, p2_from, p2_to FROM work_hours WHERE clinic_id = ? AND dow = ? AND deleted = 0', [arg(clinic.id), arg(dow)]),
+    ]);
+    const hours = rows(hoursResult)[0];
+    const periods = [];
+    if (hours && Number(hours.is_open) === 1) {
+      if (hours.p1_from && hours.p1_to && minutesOf(hours.p1_to) > minutesOf(hours.p1_from)) periods.push([hours.p1_from, hours.p1_to]);
+      if (hours.p2_from && hours.p2_to && minutesOf(hours.p2_to) > minutesOf(hours.p2_from)) periods.push([hours.p2_from, hours.p2_to]);
+    }
+    if (!periods.length) return { ok: false, error: 'no_slot' };
+
+    const step = Math.max(5, Number(clinic.exam_minutes) || 20);
+    const capacity = Math.max(1, Number(clinic.slot_capacity) || 1);
+    const [takenResult] = await turso([
+      sql("SELECT time, COUNT(*) AS n FROM bookings WHERE date = ? AND clinic_id = ? AND status != 'cancelled' AND deleted = 0 GROUP BY time", [arg(day), arg(clinic.id)]),
+    ]);
+    const taken = new Map(rows(takenResult).map((r) => [String(r.time), Number(r.n)]));
+    const floor = String(not_before ?? '');
+
+    let chosen = '';
+    for (const [from, to] of periods) {
+      for (let m = minutesOf(from); m + step <= minutesOf(to); m += step) {
+        const time = clockOf(m);
+        if (floor && time < floor) continue;
+        if ((taken.get(time) ?? 0) >= capacity) continue;
+        chosen = time;
+        break;
+      }
+      if (chosen) break;
+    }
+    if (!chosen) return { ok: false, error: 'no_slot' };
+
+    const booking = await ops.createBooking({
+      name: waiting.name,
+      phone: waiting.phone,
+      visit_type_id: typeId,
+      date: day,
+      time: chosen,
+      notes: waiting.note ?? '',
+      clinic_id: clinic.id,
+      source: 'waiting',
+    });
+    if (!booking?.ok) return { ok: false, error: booking?.error ?? 'booking_failed' };
+    await turso([
+      sql("UPDATE waiting_list SET status = 'booked', booking_id = ?, updated_at = datetime('now'), rev = rev + 1 WHERE id = ?", [arg(booking.booking_id), arg(id)]),
+    ]);
+    return { ok: true, time: chosen, ref: booking.ref, booking_id: booking.booking_id };
   },
 
   /** One row, by key. A stale rev is refused instead of overwriting a newer copy. */

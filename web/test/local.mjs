@@ -175,6 +175,26 @@ console.log('pull');
 const pull = await call({ op: 'pullSince', token, table: 'bookings', since: '2000-01-01' });
 check('pull returns the changed rows', (pull.body?.rows?.length ?? 0) >= 3, pull.body?.rows?.length);
 
+console.log('waiting list');
+await call({ op: 'saveWorkHours', token, clinic_id: 1, dow: 4, is_open: 1, p1_from: '09:00', p1_to: '13:00' });
+const added = await call({ op: 'addWaiting', token, name: 'منى السيد', phone: '01033334444', note: 'تفضل الصبح', clinic_id: 1 });
+check('a patient joins the waiting list', added.body?.ok === true, added.body);
+const list1 = await call({ op: 'waitingList', token, clinic_id: 1 });
+check('she shows in the list', (list1.body?.rows ?? []).some((r) => r.name === 'منى السيد'), list1.body?.rows?.length);
+const assigned = await call({ op: 'assignWaiting', token, id: list1.body.rows[0].id, date: '2027-03-04', clinic_id: 1 });
+check('the first free slot is booked', assigned.body?.ok === true && Boolean(assigned.body?.time), assigned.body);
+const list2 = await call({ op: 'waitingList', token, clinic_id: 1 });
+check('and she leaves the waiting list', !(list2.body?.rows ?? []).some((r) => r.name === 'منى السيد'), list2.body?.rows?.length);
+const dayAfter = await call({ op: 'dayBookings', token, date: '2027-03-04', clinic_id: 1 });
+check('the booking is on that day', (dayAfter.body?.bookings ?? []).some((b) => b.ref === assigned.body?.ref), dayAfter.body?.bookings?.length);
+const noSlot = await call({ op: 'assignWaiting', token, id: 999999, date: '2027-03-04', clinic_id: 1 });
+check('an unknown row is refused', noSlot.body?.ok === false && noSlot.body?.error === 'not_found', noSlot.body);
+const removed = await call({ op: 'addWaiting', token, name: 'هبة', phone: '01111111111', clinic_id: 1 });
+const list3 = await call({ op: 'waitingList', token, clinic_id: 1 });
+const drop = await call({ op: 'removeWaiting', token, id: list3.body.rows[0].id });
+const list4 = await call({ op: 'waitingList', token, clinic_id: 1 });
+check('شيل removes her', drop.body?.ok === true && !(list4.body?.rows ?? []).some((r) => r.name === 'هبة'), list4.body?.rows?.length);
+
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`);
 db.close();
 rmSync(file, { force: true });

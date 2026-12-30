@@ -333,3 +333,43 @@ export interface ClinicRow {
 export function clinics() {
   return call<{ ok: true; clinics: ClinicRow[] }>('clinics', {}, { ttl: 300, cacheKey: 'clinics' }).then((answer) => answer.clinics ?? []);
 }
+
+export interface WaitingRow {
+  id: number;
+  name: string;
+  phone: string;
+  note: string;
+  visit_type_id: number | null;
+  visit_type_name?: string;
+  status: string;
+}
+
+export function waitingList() {
+  // A cached list right after a booking would show her twice and invite a
+  // second «أول ميعاد فاضي», so this list is always read fresh.
+  return call<{ ok: true; rows: WaitingRow[] }>('waitingList', {}, { ttl: 0, cacheKey: 'waiting' })
+    .then((answer) => answer.rows ?? []);
+}
+
+export function addWaiting(input: { name: string; phone: string; note: string }) {
+  return call<{ ok: boolean; error?: string }>('addWaiting', { ...input }, { ttl: 0 }).then((answer) => {
+    invalidate('waiting');
+    return answer;
+  });
+}
+
+export function removeWaiting(id: number) {
+  return call<{ ok: boolean }>('removeWaiting', { id }, { ttl: 0 }).then((answer) => {
+    invalidate('waiting');
+    return answer;
+  });
+}
+
+export function assignWaiting(input: { id: number; date: string; not_before?: string }) {
+  return call<{ ok: boolean; time?: string; ref?: string; error?: string }>('assignWaiting', { ...input }, { ttl: 0 })
+    .then((answer) => {
+      invalidate('waiting');
+      invalidate('day:');
+      return answer;
+    });
+}
