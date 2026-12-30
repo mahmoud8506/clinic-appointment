@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { dayBookings, invalidate, upsert, type Booking } from '../lib/sheet';
+import { clinics, dayBookings, invalidate, upsert, type Booking } from '../lib/sheet';
 import { dayLabel } from '../lib/format';
+import { DEFAULT_CONFIRM, DEFAULT_REMINDER, fillMessage, openWhatsApp } from '../lib/wa';
 
 function iso(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -36,6 +37,11 @@ export default function Appointments() {
   const [rows, setRows] = useState<Record<string, Booking[]>>({});
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [clinic, setClinic] = useState<{ name: string; doctor_name: string; whatsapp_template?: string; whatsapp_reminder?: string } | null>(null);
+
+  useEffect(() => {
+    clinics().then((list) => setClinic((list[0] as typeof clinic) ?? null)).catch(() => undefined);
+  }, []);
 
   const days = useMemo(() => {
     if (!week) return [date];
@@ -71,6 +77,18 @@ export default function Appointments() {
     try {
       await upsert('bookings', booking.id, { status: to }, booking._rev);
       invalidate('day:');
+      if (to === 'booked' && booking.phone) {
+        const template = clinic?.whatsapp_template || DEFAULT_CONFIRM;
+        openWhatsApp(booking.phone, fillMessage(template, {
+          patient: booking.patient_name || booking.for_name || '',
+          clinic: clinic?.name || '',
+          doctor: clinic?.doctor_name || '',
+          date: label(booking.date),
+          time: booking.time,
+          visit: booking.visit_type_name || '',
+          ref: booking.ref,
+        }));
+      }
       setRows((current) => {
         const next: Record<string, Booking[]> = {};
         for (const [day, list] of Object.entries(current)) {
@@ -139,6 +157,22 @@ export default function Appointments() {
                         </div>
                       </div>
                       <span className={`chip ${status.cls}`}>{status.label}</span>
+                      {(row.status === 'booked' || row.status === 'pending') && row.phone ? (
+                        <button
+                          className="btn ghost sm"
+                          onClick={() => openWhatsApp(row.phone as string, fillMessage(clinic?.whatsapp_reminder || DEFAULT_REMINDER, {
+                            patient: row.patient_name || row.for_name || '',
+                            clinic: clinic?.name || '',
+                            doctor: clinic?.doctor_name || '',
+                            date: label(row.date),
+                            time: row.time,
+                            visit: row.visit_type_name || '',
+                            ref: row.ref,
+                          }))}
+                        >
+                          تذكير
+                        </button>
+                      ) : null}
                     </div>
                     {actions.length > 0 && (
                       <div className="row" style={{ justifyContent: 'flex-start', gap: 6, marginTop: 8 }}>

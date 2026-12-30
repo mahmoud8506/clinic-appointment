@@ -129,8 +129,37 @@ const KEYS = {
   day_closes: ['date'],
 };
 
+/** Tables the phone mirrors. Key column first; the rest is decided by the table. */
+const SYNC_TABLES = {
+  clinics: 'id',
+  work_hours: 'dow',
+  visit_types: 'id',
+  services: 'id',
+  doctors: 'id',
+  patients: 'id',
+  bookings: 'id',
+  visits: 'id',
+  payments: 'id',
+  booking_items: 'id',
+  family_members: 'id',
+  day_closes: 'id',
+};
+
+const SYNC_ORDER = ['clinics', 'work_hours', 'doctors', 'visit_types', 'services', 'patients', 'family_members', 'bookings', 'booking_items', 'visits', 'payments', 'day_closes'];
+
+const COLUMN_CACHE = new Map();
+
+/** The columns a table really has, so the phone can send rows without them. */
+async function tableColumns(table) {
+  if (COLUMN_CACHE.has(table)) return COLUMN_CACHE.get(table);
+  const [result] = await turso([sql(`PRAGMA table_info(${table})`)]);
+  const names = rows(result).map((row) => String(row.name));
+  COLUMN_CACHE.set(table, names);
+  return names;
+}
+
 const CLINIC_COLUMNS = `id, name, doctor_name, doctor_title, specialty, phone, address,
-  exam_minutes, slot_capacity, whatsapp_template, theme, is_active, is_default, updated_at, rev`;
+  exam_minutes, slot_capacity, whatsapp_template, whatsapp_reminder, theme, is_active, is_default, updated_at, rev`;
 
 async function clinicRows() {
   const [result] = await turso([sql(`SELECT ${CLINIC_COLUMNS} FROM clinics WHERE deleted = 0 ORDER BY is_default DESC, id`)]);
@@ -491,6 +520,120 @@ const ops = {
     if (rev !== undefined && rev !== null && Number(current.rev) !== Number(rev)) return { ok: false, error: 'conflict' };
     await turso([sql(`UPDATE ${table} SET deleted = 1, updated_at = datetime('now'), rev = rev + 1 WHERE ${where}`, whereArgs)]);
     return { ok: true };
+  },
+
+  /**
+   * The phone's two-way sync. The app sends the rows that changed on the
+   * device; the server keeps whichever side was written last and hands back
+   * its own copy of the tables, so the phone and the site end up the same.
+   * A row the server keeps is also returned in `conflicts`, and the app files
+   * the losing copy on the device — nothing is thrown away.
+   *
+   * Everything is batched: a Worker allows only a few dozen outgoing requests
+   * per call, so this is a handful of pipeline calls, not one per row.
+   */
+  async syncMerge({ tables: incoming, clinic_id }) {
+    const clinicId = Number(clinic_id ?? 0) || (await defaultClinic())?.id || 1;
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    // Parents first: a booking cannot land before its patient.
+    const names = Object.keys(incoming ?? {})
+      .filter((table) => SYNC_TABLES[table] && Array.isArray(incoming[table]))
+      .sort((a, b) => (SYNC_ORDER.indexOf(a) + 1 || 99) - (SYNC_ORDER.indexOf(b) + 1 || 99));
+    const out = {};
+    const conflicts = [];
+    const pushed = { inserted: 0, updated: 0, kept: 0 };
+    if (!names.length) return { ok: true, at: now, clinic_id: clinicId, tables: {}, conflicts, pushed };
+
+    // 1) columns + current rows, one pipeline each.
+    const columnResults = await turso(names.map((table) => sql(`PRAGMA table_info(${table})`)));
+    const columns = {};
+    names.forEach((table, index) => {
+      const list = rows(columnResults[index]).map((row) => String(row.name));
+      COLUMN_CACHE.set(table, list);
+      columns[table] = list;
+    });
+
+    const existingResults = await turso(names.map((table) => (
+      columns[table].includes('clinic_id')
+        ? sql(`SELECT * FROM ${table} WHERE clinic_id = ?`, [arg(clinicId)])
+        : sql(`SELECT * FROM ${table}`)
+    )));
+    const byTable = {};
+    names.forEach((table, index) => {
+      const map = new Map();
+      for (const row of rows(existingResults[index])) map.set(String(row[SYNC_TABLES[table]]), row);
+      byTable[table] = map;
+    });
+
+    // 2) build every write, then send them in a few batches.
+    const writes = [];
+    for (const table of names) {
+      const keyColumn = SYNC_TABLES[table];
+      const cols = columns[table];
+      const hasClinic = cols.includes('clinic_id');
+      const current = byTable[table];
+      for (const raw of incoming[table]) {
+        if (!raw || typeof raw !== 'object') continue;
+        const key = String(raw[keyColumn] ?? '');
+        if (!key) continue;
+        const row = current.get(key);
+        const fields = {};
+        for (const [column, value] of Object.entries(raw)) {
+          if (column === 'rev' || !cols.includes(column)) continue;
+          fields[column] = value;
+        }
+        if (hasClinic && fields.clinic_id === undefined) fields.clinic_id = clinicId;
+        if (!Object.keys(fields).length) continue;
+
+        const mine = String(raw.updated_at ?? '');
+        const theirs = String(row?.updated_at ?? '');
+        if (row && !(mine > theirs)) {
+          pushed.kept += 1;
+          conflicts.push({ table, key, reason: 'newer_on_server', server_updated_at: theirs, client_updated_at: mine, row });
+          continue;
+        }
+
+        const assignments = Object.keys(fields).map((c) => `${c} = ?`).join(', ');
+        const values = Object.values(fields).map(arg);
+        if (row) {
+          const where = hasClinic ? `${keyColumn} = ? AND clinic_id = ?` : `${keyColumn} = ?`;
+          const whereArgs = hasClinic ? [arg(raw[keyColumn]), arg(clinicId)] : [arg(raw[keyColumn])];
+          writes.push(sql(`UPDATE ${table} SET ${assignments}, updated_at = ?, rev = rev + 1 WHERE ${where}`, [...values, arg(now), ...whereArgs]));
+          pushed.updated += 1;
+        } else {
+          const fieldNames = Object.keys(fields);
+          const placeholders = fieldNames.map(() => '?').join(', ');
+          writes.push(sql(`INSERT INTO ${table} (${fieldNames.join(', ')}, updated_at, rev) VALUES (${placeholders}, ?, 1)`, [...values, arg(now)]));
+          pushed.inserted += 1;
+        }
+      }
+    }
+    const failed = [];
+    for (let i = 0; i < writes.length; i += 50) {
+      const chunk = writes.slice(i, i + 50);
+      try {
+        await turso(chunk);
+      } catch {
+        // صف واحد بايظ ما يوقفش المزامنة كلها: بنجربهم واحد واحد ونسجل اللي فشل.
+        for (const statement of chunk) {
+          try {
+            await turso([statement]);
+          } catch (error) {
+            failed.push({ sql: String(statement.sql).slice(0, 120), message: String(error?.message ?? error).slice(0, 160) });
+          }
+        }
+      }
+    }
+
+    // 3) hand back the server's copy of every table the phone sent.
+    const afterResults = await turso(names.map((table) => (
+      columns[table].includes('clinic_id')
+        ? sql(`SELECT * FROM ${table} WHERE clinic_id = ?`, [arg(clinicId)])
+        : sql(`SELECT * FROM ${table}`)
+    )));
+    names.forEach((table, index) => { out[table] = rows(afterResults[index]); });
+
+    return { ok: true, at: now, clinic_id: clinicId, tables: out, conflicts, pushed, failed };
   },
 
   /** The APK pulls what changed since the copy it holds. */

@@ -315,3 +315,21 @@ export function createBooking(input: { name: string; phone: string; visit_type_i
     { ttl: 0, staff: false },
   );
 }
+
+export interface ClinicRow {
+  id: number;
+  name: string;
+  doctor_name: string;
+  doctor_title?: string;
+  specialty?: string;
+  phone?: string;
+  address?: string;
+  whatsapp_template?: string;
+  whatsapp_reminder?: string;
+  theme?: string;
+}
+
+/** العيادات المسجلة على الموقع — الصفحة بتاخد أول واحدة. */
+export function clinics() {
+  return call<{ ok: true; clinics: ClinicRow[] }>('clinics', {}, { ttl: 300, cacheKey: 'clinics' }).then((answer) => answer.clinics ?? []);
+}
