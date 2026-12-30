@@ -666,7 +666,7 @@ a { color: inherit; text-decoration: none; }
  * التابلت: نفس المكوّنات، بس الصفحة بتاخد العرض الزيادة بدل ما تمدد عمود موبايل.
  * نقطة الفصل: 700px.
  */
-@media (min-width: 700px) {
+@media (min-width: 560px) {
   /* التابلت بياخد العرض كله: مفيش عمود موبايل في النص بهوامش فاضية */
   .app { max-width: 100%; width: calc(100% / var(--ui-scale)); }
   .hdr { padding: 18px 32px 24px; }
@@ -766,3 +766,35 @@ body { background: var(--rose); }
 
 /* زرار حذف على صفحة المريضة: أيقونة سلة بلون تحذيري */
 .icon-btn.danger { color: #c62828; border-color: #f3d4d4; background: #fdf1f1; flex: 0 0 auto; }
+
+/*
+ * الشاشات الأوسع من الموبايل (تابلت ولاب توب): من 560px وطالع التطبيق بياخد
+ * العرض كله، وخلايا اليوم بتصير سطر كامل، والاختصارات شبكة متساوية، والقوائم
+ * عمودين — والموبايل زي ما هو بالظبط.
+ */
+@media (min-width: 560px) {
+  .app { max-width: 100%; width: calc(100% / var(--ui-scale)); }
+  .hdr { padding: 18px 28px 24px; }
+  .screen { padding: 0 28px 36px; max-width: none; margin: 0; }
+  .ag-stats-row.five {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px; overflow: visible; padding-bottom: 0;
+  }
+  .ag-stats-row.five .ag-stat { width: auto; padding: 16px 8px 12px; }
+  .grid2[style] { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+  .shortcut-tile { min-height: 108px; }
+  .ag-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+}
+
+@media (min-width: 1000px) {
+  .hdr { padding: 20px 40px 26px; }
+  .screen { padding: 0 40px 40px; }
+  .grid2[style] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .ag-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* كارت الدخول مبيتمدش على الشاشات العريضة: 720px في النص، والباقي بيفضل مالي العرض */
+@media (min-width: 560px) {
+  .login-sheet { max-width: 720px; margin-inline: auto; }
+  .lock-note { max-width: 720px; margin-inline: auto; }
+}
